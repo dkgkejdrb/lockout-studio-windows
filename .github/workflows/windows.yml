@@ -9,8 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [screen]
-        n: [1, 2, 3, 4]
+        part: [python, screen, launch, codexerr, fallback]
     runs-on: windows-latest
     timeout-minutes: 15
     env:
@@ -123,3 +122,30 @@ jobs:
         run: |
           python -c "import re,time; from server.connect import Connect; c=Connect()`nfor i,n in enumerate(('claude','codex')):`n  c.do(n,'login'); t=time.time()`n  while c.state()[i]['doing'] and not c.state()[i]['url'] and time.time()-t<25: time.sleep(.5)`n  s=c.state()[i]; print(n, s['doing'], re.sub(r'[?].*','?',s['url'] or 'none'), s['error']); c.do(n,'stop'); time.sleep(3); print(c.state()[i])"
           exit 0
+      - name: 사용자 PC의 오류를 똑같이 내고 새 명령으로 설치
+        if: matrix.part == 'codexerr'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
+          $env:CODEX_NON_INTERACTIVE = '1'
+          Install-PackageProvider NuGet -Force -Scope CurrentUser | Out-Null
+          Install-Module PSReadLine -Force -Scope CurrentUser -SkipPublisherCheck -AllowClobber
+          Get-Module PSReadLine -ListAvailable | Select-Object Version, ModuleBase | Format-Table -AutoSize -Wrap
+          Set-Content t.ps1 -Encoding UTF8 @"
+          Import-Module PSReadLine -MinimumVersion 2.2
+          "loaded " + (Get-Module PSReadLine).Version
+          try { [System.Runtime.InteropServices.RuntimeInformation].Assembly.FullName } catch { `$_.Exception.Message }
+          "== old"
+          try { irm https://chatgpt.com/codex/install.ps1 | iex } catch { `$_.Exception.Message; `$_.FullyQualifiedErrorId }
+          "== new"
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://chatgpt.com/codex/install.ps1 | iex"
+          "@
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File t.ps1
+          python -c "from server import editors; r=editors.installed(); print(r); assert 'codex' in r"
+          exit $LASTEXITCODE
+      - name: 공식 설치가 멈추면 winget으로 넘어가는지
+        if: matrix.part == 'fallback'
+        shell: pwsh
+        run: |
+          python -c "import sys,time; from server import connect, windows; windows.installer=lambda f:['cmd','/c','exit 1']; c=connect.Connect()`nfor i,n in enumerate(('claude','codex')):`n  c.do(n,'install'); t=time.time()`n  while c.state()[i]['doing'] and time.time()-t<200: time.sleep(1)`n  s=c.state()[i]; print(s, round(time.time()-t))`nfrom server import editors; print(editors.installed()); sys.exit(len(editors.installed())!=2)"
