@@ -4,10 +4,10 @@
 >
 > - **원본:** [juliuschun/blockout-studio](https://github.com/juliuschun/blockout-studio) (커밋 `54313c4`, 2026년 12월 25일)
 > - **원작자와 라이선스:** juliuschun, [MIT 라이선스](LICENSE). 고친 부분도 같은 조건입니다.
-> - **시험 상태:** GitHub이 빌려주는 Windows 컴퓨터(Windows Server 2025)에서 켜기부터 MP4 내보내기까지 확인했습니다. Windows 10과 11이 깔린 개인 PC에서는 아직입니다. 확인한 것과 못 한 것은 [WINDOWS.md](WINDOWS.md)에 있습니다.
+> - **시험 상태:** GitHub이 빌려주는 Windows 컴퓨터(Windows Server 2025)에서 켜기부터 MP4 내보내기까지 확인했습니다. 개인 Windows PC에서는 켜기까지 확인했습니다. 확인한 것과 못 한 것은 [WINDOWS.md](WINDOWS.md)에 있습니다.
 > - **Windows에서 켜기:** 압축을 풀고 `Start-Windows.bat`을 두 번 누릅니다. 준비물과 바뀐 곳도 [WINDOWS.md](WINDOWS.md)에 있습니다.
 >
-> *Unofficial Windows-ready version of the original project above. Not made or endorsed by the original author. Tested on GitHub's Windows Server 2025 machines, not yet on a personal Windows 10 or 11 PC. Everything below is the original README, written for the Mac.*
+> *Unofficial Windows-ready version of the original project above. Not made or endorsed by the original author. Tested on GitHub's Windows Server 2025 machines, and it starts on one personal Windows PC. Everything below is the original README, written for the Mac.*
 
 [한국어](README.ko.md)
 
