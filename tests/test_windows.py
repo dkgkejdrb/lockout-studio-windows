@@ -18,9 +18,6 @@ def until(f, seconds=20):
         except OSError as e: last = e
         time.sleep(.1)
     raise AssertionError(f'끝나지 않음: {last}')
-def ends(p):
-    try: call(p, '/api/hello', {}); return False
-    except OSError: return True
 
 @unittest.skipUnless(windows.ON, 'Windows에서만')
 class Windows(unittest.TestCase):
@@ -73,7 +70,7 @@ if what == 'login':
             w = call(n, '/api/state'); self.assertTrue(w['mac']); self.assertTrue(w['home'].endswith('/films')); self.assertNotIn('\\', w['home'])
             two = sp.run(cmd, cwd=self.t, capture_output=True, timeout=30); self.assertEqual(two.returncode, 1); self.assertIn(str(n), two.stdout.decode('utf-8'))
             with urllib.request.urlopen(f'http://127.0.0.1:{n}/style.css') as r: self.assertEqual(r.headers['Content-Type'], 'text/css')
-            f = s/'server/check.py'; time.sleep(2.5); f.write_text(f.read_text(encoding='utf-8') + '\nAGAIN = 1\n', encoding='utf-8'); until(lambda: ends(n) or None, 20); self.assertTrue(until(lambda: call(n, '/api/hello', {}))); self.assertIsNone(p.poll())
+            f = s/'server/check.py'; time.sleep(2.5); f.write_text(f.read_text(encoding='utf-8') + '\nAGAIN = 1\n', encoding='utf-8'); until(lambda: (self.t/'log').read_text(encoding='utf-8').count(f'127.0.0.1:{n}/') == 2); self.assertTrue(until(lambda: call(n, '/api/hello', {}))); self.assertIsNone(p.poll())
         finally: windows.stop(p); p.wait(10); log.close()
         said = (self.t/'log').read_text(encoding='utf-8'); self.assertEqual(said.count(f'http://127.0.0.1:{n}/'), 2, said); self.assertNotIn('Traceback', said)
 
