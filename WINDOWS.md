@@ -79,12 +79,13 @@ GitHub이 빌려주는 진짜 Windows 컴퓨터(Windows Server 2025, Python 3.15
 - [x] PowerShell과 Git Bash에서 켜기, `setup`으로 준비물 점검하기, `winget`으로 FFmpeg 설치하기
 - [x] '노을 코트' 열기, 편집본(컷 25개), 카메라 단추, 말로 부탁하기(가짜 Claude), 되돌리기, 소리가 든 MP4 내보내기
 - [x] `AI 연결`의 단추로 Claude Code와 Codex 설치하기. 스튜디오를 켜 둔 채 PowerShell이나 `winget`으로 직접 설치해도 바로 알아봄
+- [x] Codex의 `'OSArchitecture'` 오류가 나는 창에서 위의 명령으로 설치하기, 공식 설치가 멈췄을 때 설치 단추가 `winget`으로 넘어가기
 - [x] 진짜 Claude Code가 스튜디오에 연결되기(로그인 전까지). 이름에 한글과 빈칸이 든 폴더에서도 연결됨
 - [x] 자체 시험 61개 중 Windows에 해당하는 50개 통과
 
 Python이 없을 때의 한국어 안내는 Wine(리눅스에서 Windows 프로그램을 돌려 주는 도구)으로 확인했습니다. 리눅스에서는 원본의 자체 시험이 고치기 전과 똑같이 모두 통과합니다.
 
-개인 Windows PC 한 대에서 켜기까지 확인했습니다. 아직 확인하지 못한 것입니다.
+개인 Windows PC 한 대에서 켜기와 Claude 연결까지 확인했습니다. 아직 확인하지 못한 것입니다.
 
 - [ ] 로그인한 진짜 Claude Code와 Codex로 말로 고치기
 - [ ] Codex에서 스튜디오 도구 부르기
