@@ -1,5 +1,5 @@
 """Windows에서만 도는 시험. 가짜 claude와 가짜 설치 파일을 쓰고 실제 계정은 쓰지 않는다."""
-import json, os, shutil, socket, subprocess as sp, sys, tempfile, threading, time, unittest, urllib.request
+import http.server, json, os, shutil, socket, subprocess as sp, sys, tempfile, threading, time, unittest, urllib.request
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent; sys.path.insert(0, str(ROOT))
 from server import connect, docs, editors, export, windows
@@ -34,12 +34,24 @@ class Windows(unittest.TestCase):
         with old.open('rb'): out = export.finish(id)
         self.assertEqual((out.name, old.read_bytes()), ('edit-2.mp4', b'old')); self.assertGreater(out.stat().st_size, 100)
     def test_finds_claude(self):
-        """WindowsApps의 데스크톱 앱은 건너뛰고, npm으로 깐 것은 안쪽 exe를 고른다."""
-        app, npm = self.t/'WindowsApps', self.t/'npm'; app.mkdir(); (app/'claude.exe').touch(); npm.mkdir(); (npm/'claude.cmd').touch(); os.environ['PATH'] = f'{app};{npm}'
+        """데스크톱 앱(WindowsApps, AnthropicClaude)은 건너뛰고, npm으로 깐 것은 안쪽 exe를 고른다."""
+        app, old, npm = self.t/'WindowsApps', self.t/'AnthropicClaude', self.t/'npm'; app.mkdir(); (app/'claude.exe').touch(); old.mkdir(); (old/'claude.exe').touch(); npm.mkdir(); (npm/'claude.cmd').touch(); os.environ['PATH'] = f'{app};{old};{npm}'
         self.assertEqual(windows.find('claude'), str(npm/'claude.cmd')); real = npm/'node_modules/@anthropic-ai/claude-code/bin/claude.exe'; real.parent.mkdir(parents=True); real.touch(); self.assertEqual(windows.find('claude'), str(real))
     def test_stop_ends_children(self):
         p = sp.Popen([sys.executable, '-c', 'import subprocess, sys; c = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]); print(c.pid, flush=True); c.wait()'], stdout=sp.PIPE, text=True); child = p.stdout.readline().strip(); editors.stop(p); p.wait(5); p.stdout.close()
         self.assertNotIn(child, sp.run(['tasklist', '/FI', f'PID eq {child}', '/NH'], capture_output=True, text=True).stdout.split())
+
+    def test_fetch(self):
+        """curl이 거절되면 PowerShell로 받고, 둘 다 안 되면 이유를 말한다."""
+        class Web(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                ok = 'PowerShell' in self.headers.get('User-Agent', '') and self.path == '/a.ps1'; self.send_response(200 if ok else 403); self.end_headers(); self.wfile.write(b'param()\n' if ok else b'')
+            def log_message(self, *a): pass
+        s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Web); threading.Thread(target=s.serve_forever, daemon=True).start(); at = f'http://127.0.0.1:{s.server_port}'
+        try:
+            self.assertEqual(windows.fetch(at + '/a.ps1', self.t/'a.ps1'), b'param()\n')
+            os.environ['STUDIO_INSTALL_URL'] = at + '/b.ps1'; c = connect.Connect(); c.do('claude', 'install'); until(lambda: not c.state()[0]['doing'], 60); self.assertRegex(c.state()[0]['error'], '직접 설치.*이유: .*403.*403')
+        finally: s.shutdown(); s.server_close()
 
     def test_install_and_login(self):
         """설치하기, 로그인, 로그아웃 단추."""

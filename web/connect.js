@@ -9,6 +9,16 @@ import { voiceSetup } from './voice.js';
 const WHO = {
   claude: ['Claude', tr('Claude 구독(Pro, Max, Team 등)이 필요합니다. 무료 플랜으로는 쓸 수 없습니다.'), 'Claude Code', tr('Claude 계정으로 로그인')],
   codex: ['ChatGPT', tr('ChatGPT 계정의 Codex 사용량을 씁니다.'), 'Codex', tr('ChatGPT로 로그인')] };
+/** Windows에서만 보인다. 데스크톱 앱만 깔고 막히는 일이 많아, 다른 프로그램임을 알리고 직접 설치하는 공식 명령도 보여 준다. */
+const PC = document.documentElement.dataset.os === 'win', HAND = { claude: ['irm https://claude.ai/install.ps1 | iex', tr('Claude 데스크톱 앱과는 다른 프로그램입니다. 앱이 이미 있어도 이것을 따로 설치해야 합니다.')], codex: ['irm https://chatgpt.com/codex/install.ps1 | iex', tr('ChatGPT 앱과는 다른 프로그램입니다. 앱이 이미 있어도 이것을 따로 설치해야 합니다.')] };
+const byHand = a => [h('p', {}, HAND[a.id][1]), h('p', {}, tr('설치하기가 안 되면 시작 메뉴에서 PowerShell을 열고 이 명령을 붙여 넣으세요. 끝나면 다시 확인을 누르세요.')), h('p', {}, h('code', { style: 'user-select:all;overflow-wrap:anywhere' }, HAND[a.id][0])),
+  h('div', { class: 'row' }, h('button', { onclick: guard(async () => { await navigator.clipboard.writeText(HAND[a.id][0]); toast(tr('명령을 복사했습니다')); }) }, tr('명령 복사')), h('button', { onclick: guard(() => again(a.id)) }, tr('다시 확인')))];
+/** 밖에서 직접 설치하거나 로그인하고 돌아왔을 때 다시 본다. id는 다시 확인 단추를 누른 쪽. */
+async function again(id) {
+  const now = () => ai.map(a => `${a.installed}${a.signed}`).join(), was = now(); await look(true); if (now() !== was) await refresh(ai.find(a => a.signed)?.id);
+  if (id) toast(ai.find(a => a.id === id).installed ? tr('설치했습니다. 이제 로그인해 주세요') : tr`${WHO[id][2]}를 아직 찾지 못했습니다`);
+}
+if (PC) addEventListener('focus', () => guard(async () => { if (dlg()?.open && ai && !ai.some(a => a.doing)) await again(); })());
 let ai = null, timer = 0, sure = null; const dlg = () => $('ai-dlg'), act = (id, what, how) => guard(async () => { ai = await call('/api/connect', { id, do: what, how }); draw(); watch(); });
 export async function connectAI() { if (dlg().open) return dlg().close(); ai = null; draw(); dlg().showModal(); await look(true); }
 async function look(fresh) { ai = await call('/api/connect', { fresh }); draw(); watch(); }
@@ -23,7 +33,7 @@ function card(a) {
   const [name, about, program, login] = WHO[a.id], now = a.doing === 'install' ? tr`${program} 설치 중입니다. 1~2분 걸릴 수 있습니다.` : a.doing === 'login' ? tr('브라우저에 열린 창에서 로그인을 끝내 주세요. 끝나면 여기가 저절로 바뀝니다.') : a.signed ? tr('연결됨') : a.installed ? tr('로그인이 필요합니다') : tr`아직 설치되지 않았습니다. ${name}가 만든 공식 프로그램 ${program}을 받아 설치합니다.`;
   return h('section', { class: 'link', 'data-ai': a.id }, h('div', { class: 'row' }, h('b', { class: 'grow' }, name), a.signed && !a.doing && h('span', { class: 'on' }, icon('check', 14), tr('연결됨'))), !(a.signed && !a.doing) && h('p', {}, now), !a.signed && !a.doing && h('p', {}, about), a.error && h('p', { class: 'warn' }, relay(a.error)),
     h('div', { class: 'row' }, a.doing ? [a.url && h('a', { class: 'button', href: a.url, target: '_blank', rel: 'noreferrer' }, tr('창이 안 열리면 누르기')), h('button', { onclick: act(a.id, 'stop') }, tr('그만두기'))] : !a.installed ? h('button', { class: 'main', onclick: act(a.id, 'install') }, tr('설치하기'))
-      : a.signed ? (sure === a.id ? [h('p', {}, tr`이 Mac의 ${program}도 함께 로그아웃됩니다.`), h('button', { class: 'del', onclick: e => { sure = null; act(a.id, 'logout')(e); } }, tr('로그아웃하기')), h('button', { onclick: () => { sure = null; draw(); } }, tr('취소'))] : h('button', { class: 'ghost', onclick: () => { sure = a.id; draw(); } }, tr('로그아웃'))) : [h('button', { class: 'main', onclick: act(a.id, 'login') }, login), a.id === 'claude' && h('button', { onclick: act(a.id, 'login', 'api'), title: tr('구독 없이 Anthropic Console 계정에 쓴 만큼 냅니다') }, tr('쓴 만큼 내는 계정으로'))]));
+      : a.signed ? (sure === a.id ? [h('p', {}, tr`이 Mac의 ${program}도 함께 로그아웃됩니다.`), h('button', { class: 'del', onclick: e => { sure = null; act(a.id, 'logout')(e); } }, tr('로그아웃하기')), h('button', { onclick: () => { sure = null; draw(); } }, tr('취소'))] : h('button', { class: 'ghost', onclick: () => { sure = a.id; draw(); } }, tr('로그아웃'))) : [h('button', { class: 'main', onclick: act(a.id, 'login') }, login), a.id === 'claude' && h('button', { onclick: act(a.id, 'login', 'api'), title: tr('구독 없이 Anthropic Console 계정에 쓴 만큼 냅니다') }, tr('쓴 만큼 내는 계정으로'))]), PC && !a.installed && !a.doing && byHand(a));
 }
 export function draw() {
   if (!dlg()) return; const typed = dlg().querySelector('input[type=password]')?.value;

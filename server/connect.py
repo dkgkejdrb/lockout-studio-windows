@@ -57,15 +57,16 @@ class Connect:
         if j.get('stopped'): editors.stop(p)
         return p
     def install(self, j, k):
+        url = os.environ.get('STUDIO_INSTALL_URL') or k['script']
         try:
-            url = os.environ.get('STUDIO_INSTALL_URL') or k['script']
-            if windows.ON: text = windows.fetch(url)
+            if windows.ON:
+                with editors.temp() as t: text = windows.fetch(url, Path(t)/'install.ps1')
             else:
                 with urllib.request.urlopen(url, timeout=30) as r: text = r.read(2_000_000)
-        except OSError: raise Refused('설치 파일을 받지 못했습니다. 인터넷 연결을 확인해 주세요') from None
+        except OSError as e: raise Refused(f'설치 파일을 받지 못했습니다. 아래 명령으로 직접 설치해 주세요. 이유: {e}' if windows.ON else '설치 파일을 받지 못했습니다. 인터넷 연결을 확인해 주세요') from None
         if text.lstrip(b'\xef\xbb\xbf \r\n\t').startswith(b'<') if windows.ON else not text.startswith(b'#!'): raise Refused('공식 설치 파일이 예상과 달라 멈췄습니다. 잠시 뒤 다시 해 주세요')
         with editors.temp() as t:
-            f = Path(t)/('install.ps1' if windows.ON else 'install.sh'); f.write_bytes(text); p = self.start(j, windows.installer(f) if windows.ON else [k['shell'], str(f)], cwd=t, stdin=sp.DEVNULL, env={**{k: v for k, v in os.environ.items() if not (windows.ON and k.upper() == 'PSMODULEPATH')}, 'CODEX_NON_INTERACTIVE': '1'})
+            f = Path(t)/('install.ps1' if windows.ON else 'install.sh'); f.write_bytes(text); p = self.start(j, windows.installer(f) if windows.ON else [k['shell'], str(f)], cwd=t, stdin=sp.DEVNULL, env={**(windows.clean() if windows.ON else os.environ), 'CODEX_NON_INTERACTIVE': '1'})
             late = threading.Timer(900, editors.stop, [p]); late.start(); out = p.communicate()[0]; late.cancel()
         if p.returncode: raise Refused('설치하지 못했습니다: ' + (re.sub(r'\x1b\[[\d;?]*[a-zA-Z]', '', out).strip()[-200:] or '이유 없음'))
         if windows.ON and not any(e.find() for e in editors.ALL.values() if KINDS[e.id] is k): raise Refused('설치하지 못했습니다: 설치 프로그램은 끝났지만 실행 파일을 찾지 못했습니다')
