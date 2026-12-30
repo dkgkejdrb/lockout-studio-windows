@@ -1,0 +1,72 @@
+# Windows에서 쓰기
+
+원본 [juliuschun/blockout-studio](https://github.com/juliuschun/blockout-studio)는 Mac에서 만들고 쓰는 도구입니다. 이 저장소는 WSL과 관리자 권한 없이 Windows에서 바로 켜지도록 고친 비공식 판입니다. 화면과 예제 작품은 그대로입니다.
+
+## 준비물
+
+| 준비물 | 쓰는 곳 | 설치 (PowerShell에 입력) |
+|---|---|---|
+| Python 3.9 이상 | 꼭 필요 | `winget install Python.Python.3.13` |
+| Chrome이나 Edge | 꼭 필요 | |
+| FFmpeg | MP4 내보내기, 소리와 영상 넣기 | `winget install Gyan.FFmpeg` |
+| Claude Code | 말로 장면 고치기 | `irm https://claude.ai/install.ps1 \| iex` 다음에 `claude auth login` |
+
+Python은 [python.org](https://www.python.org/downloads/)에서 받아도 됩니다. 설치 첫 화면의 "Add python.exe to PATH"를 켜세요. 설치한 뒤에는 열려 있던 창을 닫고 새로 여세요.
+
+## 켜고 끄기
+
+1. 저장소의 **Code > Download ZIP**으로 받아 압축을 풉니다. 압축 파일 안에서 바로 누르면 켜지지 않습니다.
+2. 풀린 폴더의 `Start-Windows.bat`을 두 번 누릅니다. 처음에 Windows 경고 창이 뜨면 **추가 정보 > 실행**을 누릅니다.
+3. 검은 창에 빠진 준비물이 나오고 브라우저가 열립니다. 열리지 않으면 주소창에 `http://127.0.0.1:8771`을 넣으세요.
+4. 쓰는 동안 검은 창을 그대로 둡니다. 그 창을 닫으면 스튜디오도 꺼집니다.
+
+터미널에서는 `.\studio.cmd`로 켜고 `.\setup.cmd`로 준비물을 점검합니다. 어느 쪽도 스스로 설치하지 않습니다.
+
+"스마트 앱 컨트롤"이 켜진 Windows 11은 인터넷에서 받은 bat 파일을 막을 수 있습니다. 그때는 ZIP 대신 `git clone`으로 받거나, 압축을 풀기 전에 ZIP 파일의 **속성 > 차단 해제**를 켜세요.
+
+## 무엇이 바뀌었나
+
+| 원본에서 막히던 곳 | 고친 것 |
+|---|---|
+| 켜는 파일이 Mac용 sh | `Start-Windows.bat`, `studio.cmd`, `setup.cmd` 추가. Python을 찾고, 없으면 설치 방법을 알려 줌 |
+| Claude Code와 Codex 연결이 `/bin/sh`를 부름 | `.mcp.json`과 `.codex/config.toml`이 `studio`를 바로 부름. Windows는 `studio.cmd`, Mac은 원래의 `studio`가 켜짐 |
+| AI 프로그램 찾기와 멈추기 | Windows의 설치 위치에서 찾고, 이름이 같은 Claude 데스크톱 앱은 건너뜀. 멈추면 딸린 프로그램까지 끔 |
+| `AI 연결`의 설치 단추 | Windows용 공식 설치 파일(install.ps1)을 씀 |
+| 열려 있는 파일을 바꾸지 못함 | 잠깐 기다렸다 다시 저장. 내보낸 영상을 재생 중이면 `이름-2.mp4`로 저장 |
+| 두 번 켜면 같은 포트에 겹쳐 켜짐 | 이미 켜져 있으면 알려 주고, `Start-Windows.bat`은 화면만 다시 엶 |
+| 한글 폴더와 한글 컴퓨터 이름 | 글자를 UTF-8로 다루고, 켤 때 컴퓨터 이름을 묻지 않음 |
+| 내보낸 영상 주소, 폴더 열기, 안내 문구 | Windows에 맞춤 (`⌘Z`는 `Ctrl+Z`, Finder는 파일 탐색기) |
+
+Windows에서만 쓰는 코드는 `server/windows.py`에 모았습니다. Mac과 리눅스에서는 원본과 같은 길로 켜집니다.
+
+## Windows에서 아직 안 되는 것
+
+- OpenAI 받아쓰기 키 저장 (Mac의 키체인을 씀)
+- 컴퓨터 안에서 하는 받아쓰기 (`./setup --voice`)
+- `app/`의 Mac 앱
+
+## 확인한 것과 못 한 것
+
+2026년 12월 30일 기준입니다.
+
+**실제 Windows PC에서는 아직 켜 보지 않았습니다.** 아래는 리눅스 컴퓨터에서 Windows 프로그램을 돌려 주는 Wine과 Windows용 Python 3.13으로 확인한 것입니다.
+
+- [x] `Start-Windows.bat`과 `studio.cmd`로 켜기, 두 번 켰을 때 화면만 다시 열기, 고친 코드로 다시 켜기
+- [x] Python이 없을 때의 한국어 안내
+- [x] '노을 코트' 열기, 편집본(컷 25개), 카메라 단추, 말로 부탁하기(가짜 Claude), 되돌리기, MP4 내보내기
+- [x] Claude Code가 쓰는 연결 방식으로 스튜디오 도구 12개 부르기
+- [x] 리눅스에서 원본의 자체 시험이 고치기 전과 똑같이 모두 통과
+
+아직 확인하지 못한 것입니다.
+
+- [ ] 실제 Windows 10과 11에서 켜기, 처음 켤 때의 경고 창
+- [ ] 로그인한 진짜 Claude Code와 Codex로 말로 고치기
+- [ ] `AI 연결`의 설치 단추 (PowerShell을 씀)
+- [ ] 한글 사용자 이름, OneDrive 안의 바탕화면
+- [ ] Mac에서 다시 켜 보기
+
+시험은 `.\setup.cmd --test`로 돌립니다. FFmpeg가 있어야 합니다. 화면까지 돌려 보는 시험은 `node tests/browser.mjs`입니다(Node 22 이상, Chrome, FFmpeg).
+
+## 잘 안 될 때
+
+검은 창의 글을 모두 복사하거나 화면을 찍고, `.\setup.cmd`의 결과와 함께 알려 주세요. 로그인 코드나 비밀번호는 넣지 마세요.

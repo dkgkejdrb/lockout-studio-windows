@@ -8,12 +8,12 @@ films/<작품>/ai/takes.json   [{ id, scene, from, to, shots, body, prompt, reso
 films/<작품>/ai/<id>.mp4     결과,  <id>.ref.mp4  함께 넣은 블로킹,  <id>.view.mp4  타임라인에서 앞뒤로 빨리 옮겨 다니는 사본(소리 없음)
 밖에서 만든 영상은 bring으로 들인다. made가 'outside'이고 model과 job이 없다.
 """
-import hashlib, json, math, os, re, shutil, subprocess as sp, tempfile, threading, time, uuid
+import hashlib, json, math, os, re, shutil, subprocess as sp, threading, time, uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlsplit
-from . import editors, media
-from .docs import LOCK, ROOT, Refused, read, write
+from . import editors, media, windows
+from .docs import LOCK, ROOT, Refused, read, swap, write
 from .voice import tool
 
 # 2026-12-25 힉스필드 CLI의 model get으로 확인. 화면의 web/takes.js와 같아야 한다
@@ -26,6 +26,7 @@ DONE, BAD = ('completed',), ('failed', 'error', 'nsfw', 'canceled', 'cancelled',
 def find():
     """힉스필드 CLI. node 없이도 도는 안쪽 실행 파일을 먼저 쓴다. hf라는 이름은 Hugging Face일 수 있어 PATH에서 찾지 않는다."""
     if os.environ.get('STUDIO_HIGGSFIELD'): return os.environ['STUDIO_HIGGSFIELD']
+    if windows.ON: return windows.higgsfield()
     out, inner = tool('higgsfield', 'higgs'), 'lib/node_modules/@higgsfield/cli/vendor/hf'
     near = [Path(out).resolve().parent.parent/'vendor/hf'] if out else []; homes = [*sorted(Path.home().glob('.nvm/versions/node/*'), reverse=True), Path.home()/'.npm-global', Path('/opt/homebrew'), Path('/usr/local')]
     return next((str(p) for p in [*near, *(h/inner for h in homes)] if p.is_file() and os.access(p, os.X_OK)), out)
@@ -125,7 +126,7 @@ class Takes:
         with VIEW:
             if out.is_file() or not src.is_file(): return
             tmp = out.with_suffix('.part.mp4')
-            try: media.run({}, ['-i', str(src), '-map', '0:V:0', '-an', '-sn', '-dn', '-vf', "scale='trunc(min(1920,iw)/2)*2':-2", *'-c:v libx264 -pix_fmt yuv420p -preset veryfast -crf 19 -g 8 -bf 0 -movflags +faststart'.split(), str(tmp)], 0); os.replace(tmp, out)
+            try: media.run({}, ['-i', str(src), '-map', '0:V:0', '-an', '-sn', '-dn', '-vf', "scale='trunc(min(1920,iw)/2)*2':-2", *'-c:v libx264 -pix_fmt yuv420p -preset veryfast -crf 19 -g 8 -bf 0 -movflags +faststart'.split(), str(tmp)], 0); swap(tmp, out)
             finally: tmp.unlink(missing_ok=True)
 
     # ── 밖에서 만든 영상
@@ -139,7 +140,7 @@ class Takes:
         id = uuid.uuid4().hex[:10]; self.dir.mkdir(parents=True, exist_ok=True); out = self.dir/f'{id}.mp4'; tmp = self.dir/f'{id}.part.mp4'
         try:
             plain = Path(src).suffix.lower() in ('.mp4', '.m4v', '.mov'); keep = ['-c', 'copy'] if plain else '-c:v libx264 -pix_fmt yuv420p -crf 17 -c:a aac'.split()
-            media.run({}, ['-i', str(src), '-map', '0:V:0', '-map', '0:a:0?', '-sn', '-dn', *keep, '-movflags', '+faststart', str(tmp)], p['seconds']); os.replace(tmp, out); self.view(id)
+            media.run({}, ['-i', str(src), '-map', '0:V:0', '-map', '0:a:0?', '-sn', '-dn', *keep, '-movflags', '+faststart', str(tmp)], p['seconds']); swap(tmp, out); self.view(id)
         except BaseException: out.unlink(missing_ok=True); raise
         finally: tmp.unlink(missing_ok=True)
         v = p['video']; take = dict(id=id, scene=str(scene), shots=[], **{'from': round(start, 3), 'to': round(start + p['seconds'], 3)}, made='outside', name=Path(str(name)).stem[:100], body='', prompt=str(prompt or '')[:LIMIT], resolution=f"{min(v['width'], v['height'])}p", seconds=round(p['seconds'], 3), images=[], video=False, credits=0, model=None, status='done', time=time.time())
@@ -169,7 +170,7 @@ class Takes:
         if d.get('video'):
             src = (ROOT/'exports'/self.store.film/'ai'/str(d['video'])).resolve()
             if (ROOT/'exports'/self.store.film/'ai').resolve() != src.parent or not src.is_file(): raise Refused('블로킹 영상을 찾지 못했습니다')
-            self.dir.mkdir(parents=True, exist_ok=True); clip = self.dir/f'{id}.ref.mp4'; os.replace(src, clip)
+            self.dir.mkdir(parents=True, exist_ok=True); clip = self.dir/f'{id}.ref.mp4'; swap(src, clip)
         elif d.get('reuse'):   # 장면이 그대로면 앞 견적의 블로킹 영상을 다시 쓴다
             if not ID.match(str(d['reuse'])): raise Refused('블로킹 영상을 찾지 못했습니다')
             src = self.dir/f"{d['reuse']}.ref.mp4"
@@ -258,9 +259,9 @@ class Takes:
     def fetch(self, url, out):
         if urlsplit(url).scheme != 'https' and not os.environ.get('STUDIO_HIGGSFIELD'): raise Refused('결과 주소가 올바르지 않습니다')
         self.dir.mkdir(parents=True, exist_ok=True); tmp = out.with_suffix('.part')
-        r = sp.run([tool('curl') or '/usr/bin/curl', '-fsSL', '--retry', '3', '--max-time', '600', '-o', str(tmp), url], stdin=sp.DEVNULL, capture_output=True, text=True)
+        r = sp.run([tool('curl') or '/usr/bin/curl', '-fsSL', '--retry', '3', '--max-time', '600', '-o', str(tmp), url], stdin=sp.DEVNULL, capture_output=True)
         if r.returncode or not tmp.exists() or tmp.stat().st_size < 1000: tmp.unlink(missing_ok=True); raise Refused('만든 영상을 받지 못했습니다. 곧 다시 받아 봅니다')
-        os.replace(tmp, out)
+        swap(tmp, out)
 
     # ── 만든 뒤
     def act(self, id, do, start=None):
@@ -289,7 +290,7 @@ class Takes:
         if not wish: raise Refused('무엇을 고칠지 적어 주세요')
         if not which: raise Refused('AI가 아직 연결되지 않았습니다')
         t = self.get(id) if id else None
-        with tempfile.TemporaryDirectory(prefix='blockout-') as d:
+        with editors.temp() as d:
             pic = Path(d)/'sheet.jpg'; src = t and self.dir/f"{t['id']}.mp4"
             if src and src.is_file(): sp.run([tool('ffmpeg'), '-v', 'error', '-nostdin', '-i', str(src), '-vf', f"fps=6/{max(1, t['seconds'])},scale=480:-2,tile=3x2", '-frames:v', '1', '-q:v', '4', str(pic)], capture_output=True, timeout=60)
             a = editors.ask(which, REVISE.format(body=body, wish=wish, say='영어(English)' if lang == 'en' else '한국어', seen='frame.jpg는 이 프롬프트로 만든 영상에서 고르게 뽑은 여섯 장면입니다(왼쪽 위에서 오른쪽 아래로). 반드시 열어 보고 무엇이 문제인지 확인하세요.' if pic.exists() else ''), pic if pic.exists() else None, text=True)

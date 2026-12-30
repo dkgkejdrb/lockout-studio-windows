@@ -1,9 +1,9 @@
 """이 Mac 안(127.0.0.1)에서만 열리는 편집 서버. 파이썬 표준 기능만 쓴다."""
-import argparse, base64, hashlib, json, mimetypes, os, re, select, shutil, socket, subprocess as sp, sys, threading, time, uuid, webbrowser
+import argparse, base64, hashlib, json, mimetypes, os, re, select, shutil, socket, socketserver, subprocess as sp, sys, threading, time, uuid, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
-from . import check, editors, export, media, takes, voice
+from . import check, editors, export, media, takes, voice, windows
 from .connect import Connect
 from .docs import ID, LOCK, ROOT, Refused, Store, read, write
 from .jobs import Notes
@@ -13,6 +13,7 @@ PORT = 8771
 SETTINGS = ROOT/'.studio/settings.json'
 def mother():
     """이 Mac에서 쓰는 언어. ko, en 또는 모르면 None."""
+    if windows.ON: return windows.language()
     if sys.platform != 'darwin': return None
     try: m = re.search(r'[a-z]{2}', sp.run(['defaults', 'read', '-g', 'AppleLanguages'], capture_output=True, text=True, timeout=3).stdout)
     except (OSError, sp.SubprocessError): return None
@@ -75,14 +76,24 @@ class Studio:
         return want if want in f else next(iter(f), None)
     def state(self, id=None):
         s, n = self.film(id); w = s.all(); k = self.takes(s)
-        return dict(**w, cuts=True, home=tilde(ROOT/'films'), id=s.film, films=self.list(), notes=n.all(), history=s.labels(), noteRev=n.rev(), takes=k.all(), takeRev=k.rev(), editors=[dict(id=k, label=editors.ALL[k].label) for k in self.editors()], editor=self.editor(), voice=self.voice(), ffmpeg=bool(voice.tool('ffmpeg')), mac=sys.platform == 'darwin')
+        return dict(**w, cuts=True, home=tilde(ROOT/'films'), id=s.film, films=self.list(), notes=n.all(), history=s.labels(), noteRev=n.rev(), takes=k.all(), takeRev=k.rev(), editors=[dict(id=k, label=editors.ALL[k].label) for k in self.editors()], editor=self.editor(), voice=self.voice(), ffmpeg=bool(voice.tool('ffmpeg')), mac=sys.platform == 'darwin' or windows.ON)   # mac: 폴더를 열어 보여 줄 수 있는지
 
 def tilde(p):
     """화면에 보일 짧은 위치."""
+    if windows.ON: return p.as_posix()
     try: return '~/' + str(p.relative_to(Path.home()))
     except ValueError: return str(p)
 
 S = Studio()
+
+class Server(ThreadingHTTPServer):
+    if windows.ON:
+        allow_reuse_address = False   # Windows에서 켜 두면 이미 쓰는 포트에도 겹쳐 열린다
+        def server_bind(self):
+            """컴퓨터 이름이 한글이면 이름을 묻는 곳에서 멈추는 파이썬이 있어 묻지 않는다."""
+            socketserver.TCPServer.server_bind(self); self.server_name, self.server_port = self.server_address[:2]
+        def handle_error(self, request, client_address):
+            if not isinstance(sys.exc_info()[1], ConnectionError): super().handle_error(request, client_address)
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
@@ -144,16 +155,16 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/': return self.page()
             return self.file(ROOT/'web'/path.strip('/'), ROOT/'web')
         except Refused as e: self.send(400, dict(error=str(e)))
-        except (BrokenPipeError, ConnectionResetError): pass
+        except ConnectionError: pass
     def page(self):
         """첫 화면에 쓸 언어를 적어 보낸다."""
         want = self.headers.get('Accept-Language')
         if want and not S.lang: S.lang = 'ko' if want.lower().startswith('ko') else 'en'
-        self.send(200, (ROOT/'web/index.html').read_bytes().replace(b'<html lang="ko">', b'<html lang="ko" data-lang="%s">' % (S.lang or 'ko').encode(), 1), 'text/html; charset=utf-8')
+        self.send(200, (ROOT/'web/index.html').read_bytes().replace(b'<html lang="ko">', b'<html lang="ko" data-lang="%s"%s>' % ((S.lang or 'ko').encode(), b' data-os="win"' if windows.ON else b''), 1), 'text/html; charset=utf-8')
     def file(self, p, base):
         p = p.resolve()
         if base.resolve() not in p.parents or not p.is_file(): return self.send(404, dict(error='없는 파일'))
-        kind = {'.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json'}.get(p.suffix) or mimetypes.guess_type(p.name)[0] or 'application/octet-stream'
+        kind = {'.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.wasm': 'application/wasm', '.mp4': 'video/mp4', '.webm': 'video/webm', '.wav': 'audio/x-wav'}.get(p.suffix) or mimetypes.guess_type(p.name)[0] or 'application/octet-stream'
         size = p.stat().st_size; r = re.match(r'bytes=(\d+)-(\d*)$', self.headers.get('Range', ''))
         if r and int(r[1]) < size:   # 긴 소리와 영상은 달라는 곳만 읽는다
             a = int(r[1]); b = min(int(r[2] or size - 1), size - 1); self.pour(p, 206, a, b - a + 1, kind, [('Content-Range', f'bytes {a}-{b}/{size}')])
@@ -192,7 +203,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.own() and urlsplit(self.path).path == '/api/media':
             try: return self.take(size)
             except Refused as e: return self.send(400, dict(error=str(e)))
-            except (BrokenPipeError, ConnectionResetError): self.close_connection = True; return
+            except ConnectionError: self.close_connection = True; return
             except (ValueError, OSError) as e: self.close_connection = True; return self.send(400, dict(error=f'파일을 받지 못했습니다: {e}'))
         if not self.own() or size > 140_000_000:
             if size < 1_000_000: self.rfile.read(size)
@@ -207,7 +218,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, self.api(path, json.loads(raw or b'{}')))
         except Refused as e: self.send(400, dict(error=str(e)))
         except (KeyError, ValueError, TypeError) as e: self.send(400, dict(error=f'요청을 읽지 못했습니다: {e}'))
-        except (BrokenPipeError, ConnectionResetError): pass
+        except ConnectionError: pass
         except Exception as e: self.send(500, dict(error=f'서버 오류: {e}'))
     def api(self, path, d):
         if path == '/api/hello': return dict(studio=str(ROOT))
@@ -273,7 +284,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/ref':   # 참고 이미지
             return dict(file=media.image(d['of'], base64.b64decode(d['data'].split(',', 1)[1])))
         if path == '/api/export/start': return dict(id=export.start(base, d, lambda: media.mix(store, d.get('sound') or [], float(d['seconds']))))
-        if path == '/api/export/finish': p = export.finish(d['id']); return dict(url='/' + str(p.relative_to(ROOT)), path=str(p))
+        if path == '/api/export/finish': p = export.finish(d['id']); return dict(url='/' + p.relative_to(ROOT).as_posix(), path=str(p))
         if path == '/api/export/cancel': export.drop(d['id']); return {}
         if path == '/api/export/file':
             p = export.target(base, d['file'])
@@ -293,6 +304,7 @@ class Handler(BaseHTTPRequestHandler):
                 p = (base/d.get('dir', '')).resolve()
                 if (ROOT/'exports').resolve() not in p.parents or not p.is_dir(): raise Refused('아직 내보낸 것이 없습니다')
             if sys.platform == 'darwin': sp.run(['open', str(p)])
+            elif windows.ON: os.startfile(p)
             return dict(path=str(p))
         raise Refused('없는 기능입니다')
 
@@ -310,9 +322,11 @@ def renew():
         if now != last: last = now; continue   # 아직 쓰는 중일 수 있으니 한 번 더 본다
         if now[1] == first[1]: S.build = now[0]; continue
         if now[1] == bad or export.JOBS or takes.MAKING or takes.VIEW.locked() or any(not j['done'] for j in list(media.JOBS.values())) or any(n.running or not n.q.empty() for _, n in list(S.films.values())): continue   # 내보내기나 AI 작업이 끝난 뒤에
-        t = sp.run([sys.executable, '-c', 'import server.app'], cwd=ROOT, capture_output=True, text=True)
+        t = sp.run([sys.executable, '-c', 'import server.app'], cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace')
         if t.returncode: bad = now[1]; print(told('고친 서버 코드에 오류가 있어 앞의 것으로 계속합니다:', 'The edited server code has an error, so the previous version keeps running:') + '\n' + t.stderr[-600:], flush=True); continue
-        print(told('고친 내용을 반영하려고 다시 켭니다', 'Restarting to load the edited code'), flush=True); os.chdir(ROOT); os.execv(sys.executable, [sys.executable, '-m', 'server.app', *[a for a in sys.argv[1:] if a != '--no-open'], '--no-open'])
+        print(told('고친 내용을 반영하려고 다시 켭니다', 'Restarting to load the edited code'), flush=True); args = [*[a for a in sys.argv[1:] if a != '--no-open'], '--no-open']
+        if windows.ON: windows.restart(ROOT, args)
+        os.chdir(ROOT); os.execv(sys.executable, [sys.executable, '-m', 'server.app', *args])
 
 APP = Path.home() / 'Applications/블록아웃 스튜디오.app'
 def show(url):
@@ -324,8 +338,10 @@ def told(ko, en): return ko if S.lang == 'ko' else en   # 터미널에 적는 �
 def main():
     a = argparse.ArgumentParser(description='Blockout Studio (블록아웃 스튜디오)'); a.add_argument('--port', type=int, default=PORT); a.add_argument('--no-open', action='store_true', help='start without opening the page (켤 때 화면을 열지 않는다)'); a.add_argument('--no-page', action='store_true', help='never open the page, even when an AI tool asks (AI가 불러도 화면을 열지 않는다)'); a = a.parse_args()
     url = f'http://127.0.0.1:{a.port}/'
-    try: server = ThreadingHTTPServer(('127.0.0.1', a.port), Handler)
-    except OSError: print(told(f'{a.port}번 포트를 이미 쓰고 있습니다. 이미 켜져 있다면 {url} 을 여세요.', f'Port {a.port} is already in use. If the studio is already running, open {url}')); sys.exit(1)
+    for n in range(10 if windows.ON else 1):   # Windows에서 스스로 다시 켤 때는 앞의 서버가 포트를 놓을 때까지 조금 걸린다
+        try: server = Server(('127.0.0.1', a.port), Handler); break
+        except OSError: time.sleep(.2 if windows.ON else 0)
+    else: print(told(f'{a.port}번 포트를 이미 쓰고 있습니다. 이미 켜져 있다면 {url} 을 여세요.', f'Port {a.port} is already in use. If the studio is already running, open {url}')); sys.exit(1)
     server.daemon_threads = True; S.url, S.quiet = url, a.no_page; S.film(); print(told(f'블록아웃 스튜디오: {url}\n끄려면 Ctrl+C', f'Blockout Studio: {url}\nPress Ctrl+C to stop'))
     threading.Thread(target=renew, daemon=True).start()
     if not a.no_open: threading.Timer(.4, show, [url]).start()

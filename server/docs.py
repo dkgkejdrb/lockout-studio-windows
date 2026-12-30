@@ -4,7 +4,7 @@
 """
 import copy, hashlib, json, os, re, threading, time
 from pathlib import Path
-from . import check
+from . import check, windows
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCK = threading.RLock()
@@ -13,14 +13,23 @@ ID = re.compile(r'^[a-z0-9][a-z0-9-]{0,40}$')
 class Refused(Exception):
     """사용자나 AI에게 그대로 보여 줄 이유."""
 
+def steady(do):
+    """Windows는 다른 곳에서 잠깐 읽고 있는 파일을 바꾸거나 지우지 못하게 막는다. 그때만 조금 기다렸다 다시 한다."""
+    for n in range(40):
+        try: return do()
+        except PermissionError:
+            if not windows.ON or n == 39: raise
+            time.sleep(.05)
+def swap(tmp, path): return steady(lambda: os.replace(tmp, path))
+
 def write(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + f'.{os.getpid()}.{threading.get_ident()}.tmp')
     tmp.write_text(data if isinstance(data, str) else json.dumps(data, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
-    os.replace(tmp, path)
+    swap(tmp, path)
 
 def read(path, default=None):
-    try: return json.loads(path.read_text(encoding='utf-8'))
+    try: return json.loads(steady(lambda: path.read_text(encoding='utf-8')))
     except FileNotFoundError: return default
 
 class Store:
@@ -113,7 +122,7 @@ class Store:
         """바뀐 문서를 저장하고 내역에 한 줄 남긴다."""
         at = self.state()['at'] + 1
         for old in self.history.glob('*.json'):
-            if old.stem.isdigit() and int(old.stem) >= at: old.unlink()
+            if old.stem.isdigit() and int(old.stem) >= at: steady(old.unlink)
         write(self.history/f'{at:06d}.json', dict(label=label, by=by, time=time.time(), changes={d: dict(before=b, after=a) for d, (b, a) in changes.items()}))
         for d, (_, after) in changes.items(): self.put(d, after)
         write(self.history/'state.json', dict(at=at, top=at))
@@ -125,7 +134,7 @@ class Store:
 
     def put(self, doc, value):
         p = self.path(doc)
-        if value is None: p.unlink(missing_ok=True)
+        if value is None: steady(lambda: p.unlink(missing_ok=True))
         else: write(p, value)
 
     def state(self): return read(self.history/'state.json', dict(at=0, top=0))

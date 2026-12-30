@@ -5,10 +5,11 @@ OpenAI 키는 Mac의 키체인에만 둔다. 화면, 작품 파일, 로그, git�
 import json, os, re, shutil, subprocess as sp, tempfile, urllib.error, urllib.request, uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from . import windows
 from .docs import ROOT, Refused
 
 BIN = ['/opt/homebrew/bin', '/usr/local/bin']
-def tool(*names): return next((p for n in names for p in [shutil.which(n), *(f'{d}/{n}' for d in BIN)] if p and os.access(p, os.X_OK)), None)
+def tool(*names): return windows.find(*names) if windows.ON else next((p for n in names for p in [shutil.which(n), *(f'{d}/{n}' for d in BIN)] if p and os.access(p, os.X_OK)), None)
 def model():
     found = sorted((ROOT/'models').glob('ggml-*.bin'), key=lambda p: -p.stat().st_size)
     return next((p for p in found if 'vad' not in p.name and 'silero' not in p.name), None)

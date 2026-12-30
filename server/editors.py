@@ -2,8 +2,9 @@
 
 AI는 임시 폴더에서 읽기만 하고 JSON으로 답한다. 파일을 고치거나 코드를 실행하지 않는다.
 """
-import json, os, shutil, signal, subprocess as sp, tempfile
+import json, os, shutil, signal, subprocess as sp, sys, tempfile
 from pathlib import Path
+from . import windows
 
 SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['kind', 'reply', 'ops'], 'properties': {
     'kind': {'type': 'string', 'enum': ['edit', 'question', 'note', 'more']}, 'reply': {'type': 'string'},
@@ -18,6 +19,7 @@ class Editor:
     id = label = command = login = ''
     extra, status = (), ()
     def find(self):
+        if windows.ON: return windows.find(self.command, extra=PLACES)
         found = shutil.which(self.command)
         if found: return found
         return next((str(p) for p in [*(d/self.command for d in PLACES), *self.extra] if p.is_file() and os.access(p, os.X_OK)), None)
@@ -64,11 +66,15 @@ ALL = {e.id: e for e in (Claude(), Codex())}
 
 def installed(): return {k: p for k, e in ALL.items() if (p := e.find())}
 
+def temp():
+    """임시 폴더. Windows에서는 막 끈 프로그램이 폴더를 잠깐 붙들고 있을 수 있어, 지우지 못해도 넘어간다."""
+    return tempfile.TemporaryDirectory(prefix='blockout-', **({'ignore_cleanup_errors': True} if windows.ON and sys.version_info >= (3, 10) else {}))
+
 def ask(which, prompt, image=None, started=None, text=False):
     """AI에게 한 번 묻고 {kind, reply, ops}를 돌려준다. ops의 value는 이미 풀린 값이다. text면 value는 글이고, JSON이 아니면 온 그대로 쓴다."""
     e = ALL.get(which); cmd = e and e.find()
     if not cmd: raise Failed('이 Mac에서 claude나 codex 명령을 찾지 못했습니다. ./setup 을 실행해 확인하세요.')
-    with tempfile.TemporaryDirectory(prefix='blockout-') as t:
+    with temp() as t:
         stage = Path(t); (stage/'schema.json').write_text(json.dumps(SCHEMA))
         if image and Path(image).is_file():
             shutil.copyfile(image, stage/'frame.jpg')
@@ -92,5 +98,6 @@ def ask(which, prompt, image=None, started=None, text=False):
     return dict(kind=a.get('kind'), reply=str(a.get('reply', ''))[:2000], ops=ops)
 
 def stop(p):
+    if windows.ON: return windows.stop(p)
     try: os.killpg(p.pid, signal.SIGTERM)
     except (ProcessLookupError, PermissionError): pass

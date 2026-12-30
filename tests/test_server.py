@@ -6,6 +6,8 @@ from server import check, context, editors, media, takes
 from server.docs import Refused, Store
 from server.jobs import Notes
 
+WIN = os.name == 'nt'   # Mac과 sh에 기대는 시험은 Windows에서 건너뛴다. Windows만의 시험은 test_windows.py
+
 FAKE = '''#!/usr/bin/env python3
 import json, os, sys
 p = sys.stdin.read(); a = sys.argv[1:]; n = os.environ['FAKE_DIR']; c = os.path.join(n, 'count'); k = int(open(c).read()) if os.path.exists(c) else 0; open(c, 'w').write(str(k + 1)); open(os.path.join(n, f'prompt{k}'), 'w').write(p); open(os.path.join(n, 'args'), 'w').write(json.dumps(a))
@@ -78,6 +80,7 @@ class Cut(Base):
         self.assertRaises(Refused, self.s.commit, [dict(op='set', path='scene/chase/takes/s1', value=t)], 'x')
 
 @unittest.skipUnless(shutil.which('ffmpeg'), 'ffmpeg 없음')
+@unittest.skipIf(WIN, 'Mac의 키체인')
 class Voice(unittest.TestCase):
     """가짜 OpenAI와 가짜 키체인으로 받아쓰기를 시험한다."""
     KEY = 'sk-test-' + 'a' * 30
@@ -109,6 +112,7 @@ elif a[0].startswith('delete') and os.path.exists(f): os.unlink(f)
         with self.assertRaises(Refused) as e: v.transcribe(a, [], 'openai')
         self.assertNotIn('sk-', str(e.exception)); v.forget(); self.assertIsNone(v.key()); self.assertRaises(Refused, v.transcribe, a, [], 'openai')
 
+@unittest.skipIf(WIN, 'sh 설치 파일')
 class Connecting(unittest.TestCase):
     """가짜 설치 파일과 가짜 로그인으로 AI 연결을 시험한다."""
     def setUp(self):
@@ -185,6 +189,7 @@ class Poses(Base):
         self.s.commit([dict(op='set', path='asset/red/snout', value=True)], 'c')
         with self.assertRaises(Refused): self.s.commit([dict(op='set', path='asset/red/snout', value='yes')], 'd')
 
+@unittest.skipIf(WIN, '가짜 힉스필드가 파이썬 파일이라 바로 실행되지 않는다')
 class Takes(Base):
     """AI 영상. 가짜 힉스필드(tests/fake_higgsfield.py)로 시험하므로 크레딧이 들지 않는다."""
     def setUp(self):
@@ -237,7 +242,7 @@ class Takes(Base):
         finally: editors.ask = old
         class Plain(editors.Editor):
             id = label = 'plain'; value = ''
-            def find(self): return '/bin/cat'
+            def find(self): return shutil.which('sort') if WIN else '/bin/cat'
             def args(self, cmd, stage, image): return [cmd]
             def answer(self, stage, code, out, err): return dict(kind='edit', reply='', ops=[dict(op='set', path='prompt', value=self.value)])
         editors.ALL['plain'] = e = Plain()   # 실제 claude는 따옴표 없는 글로도 답한다
@@ -347,8 +352,10 @@ class Sound(Base):
 
 class Editors(Base):
     def setUp(self):
-        super().setUp(); self.bin = self.t/'bin'; self.bin.mkdir(); self.old = dict(os.environ); os.environ.update(FAKE_DIR=str(self.bin), PATH=f"{self.bin}:{os.environ['PATH']}")
-        for c in ('claude', 'codex'): p = self.bin/c; p.write_text(FAKE); p.chmod(p.stat().st_mode | stat.S_IXUSR)
+        super().setUp(); self.bin = self.t/'bin'; self.bin.mkdir(); self.old = dict(os.environ); os.environ.update(FAKE_DIR=str(self.bin), PATH=f"{self.bin}{os.pathsep}{os.environ['PATH']}")
+        for c in ('claude', 'codex'):
+            p = self.bin/c; p.write_text(FAKE); p.chmod(p.stat().st_mode | stat.S_IXUSR)
+            if WIN: (self.bin/f'{c}.cmd').write_text(f'@"{sys.executable}" "%~dp0{c}" %*\n')
         self.which = 'claude'; self.n = Notes(self.s, lambda: self.which)
     def tearDown(self): os.environ.clear(); os.environ.update(self.old); super().tearDown()
     def go(self, answers, text='좀 더 위에서', **kw):
@@ -397,7 +404,7 @@ class Bridge(unittest.TestCase):
         for _ in range(100):
             try: socket.create_connection(('127.0.0.1', c.port), .2).close(); break
             except OSError: time.sleep(.05)
-        c.mcp = sp.Popen(['/bin/sh', str(c.t/'s/studio'), 'mcp'], stdin=sp.PIPE, stdout=sp.PIPE, env={**os.environ, 'STUDIO_PORT': str(c.port)}, cwd=c.t); c.n = 0
+        c.mcp = sp.Popen([str(c.t/'s/studio.cmd'), 'mcp'] if WIN else ['/bin/sh', str(c.t/'s/studio'), 'mcp'], stdin=sp.PIPE, stdout=sp.PIPE, env={**os.environ, 'STUDIO_PORT': str(c.port)}, cwd=c.t); c.n = 0
         c.info = c.rpc('initialize', protocolVersion='2025-06-18', clientInfo=dict(name='codex-mcp-client'))
     @classmethod
     def tearDownClass(c):
@@ -409,7 +416,7 @@ class Bridge(unittest.TestCase):
     def web(self, method, path, body=None, **h):
         c = http.client.HTTPConnection('127.0.0.1', self.port, timeout=5); c.request(method, path, body, {k.replace('_', '-'): v for k, v in h.items()}); r = c.getresponse(); s = r.status; c.close(); return s
     def test_language(self):
-        page = lambda **h: self.text('GET', '/', **h); self.assertNotIn('data-lang="en"', page())   # 언어를 안 밝힌 손님은 정하지 않는다
+        page = lambda **h: self.text('GET', '/', **h); WIN or self.assertNotIn('data-lang="en"', page())   # 언어를 안 밝힌 손님은 정하지 않는다. Windows는 컴퓨터의 언어를 안다
         for lang in ('en', 'ko'): self.assertEqual(self.web('POST', '/api/lang', json.dumps(dict(lang=lang)), X_Studio='1', Content_Type='application/json'), 200); self.assertIn(f'data-lang="{lang}"', page())
         self.assertEqual(self.web('POST', '/api/lang', json.dumps(dict(lang='xx')), X_Studio='1', Content_Type='application/json'), 400)
     def text(self, method, path, **h):

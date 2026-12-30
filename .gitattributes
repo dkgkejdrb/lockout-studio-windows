@@ -1,0 +1,10 @@
+# Windows에서 받아도 줄바꿈이 바뀌지 않게 한다. sh 파일은 LF, cmd와 bat 파일은 CRLF여야 켜진다
+* text=auto eol=lf
+*.cmd -text
+*.bat -text
+windows/no-python.txt -text
+*.bin binary
+*.wasm binary
+*.jpg binary
+*.png binary
+*.wav binary

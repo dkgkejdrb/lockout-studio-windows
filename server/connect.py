@@ -3,15 +3,16 @@
 스튜디오는 공식 프로그램의 로그인 명령을 실행하기만 한다. 로그인은 브라우저에 뜨는 Anthropic과 OpenAI의
 화면에서 끝나고, 결과는 그 프로그램이 스스로 보관한다. 스튜디오는 비밀번호, 코드, 토큰을 받거나 읽지 않는다.
 """
-import json, os, re, subprocess as sp, sys, tempfile, threading, time, urllib.request
+import json, os, re, subprocess as sp, sys, threading, time, urllib.request
 from pathlib import Path
-from . import editors
+from . import editors, windows
 from .docs import Refused
 
 # 공식 문서에 적힌 설치 주소: code.claude.com/docs/en/setup, learn.chatgpt.com/docs/codex/cli
 KINDS = {
     'claude': dict(script='https://claude.ai/install.sh', shell='/bin/bash', login=dict(plan=['auth', 'login', '--claudeai'], api=['auth', 'login', '--console']), logout=['auth', 'logout'], site=r'https://(?:claude\.ai|claude\.com|platform\.claude\.com|console\.anthropic\.com)/\S+'),
     'codex': dict(script='https://chatgpt.com/codex/install.sh', shell='/bin/sh', login=dict(plan=['login']), logout=['logout'], site=r'https://auth\.openai\.com/\S+')}
+if windows.ON: KINDS['claude']['script'], KINDS['codex']['script'] = 'https://claude.ai/install.ps1', 'https://chatgpt.com/codex/install.ps1'
 WAIT = 600   # 로그인 창을 기다리는 시간(초)
 
 class Connect:
@@ -59,9 +60,9 @@ class Connect:
         try:
             with urllib.request.urlopen(os.environ.get('STUDIO_INSTALL_URL') or k['script'], timeout=30) as r: text = r.read(2_000_000)
         except OSError: raise Refused('설치 파일을 받지 못했습니다. 인터넷 연결을 확인해 주세요') from None
-        if not text.startswith(b'#!'): raise Refused('공식 설치 파일이 예상과 달라 멈췄습니다. 잠시 뒤 다시 해 주세요')
-        with tempfile.TemporaryDirectory(prefix='blockout-') as t:
-            f = Path(t)/'install.sh'; f.write_bytes(text); p = self.start(j, [k['shell'], str(f)], cwd=t, stdin=sp.DEVNULL, env={**os.environ, 'CODEX_NON_INTERACTIVE': '1'})
+        if text.lstrip(b'\xef\xbb\xbf \r\n\t').startswith(b'<') if windows.ON else not text.startswith(b'#!'): raise Refused('공식 설치 파일이 예상과 달라 멈췄습니다. 잠시 뒤 다시 해 주세요')
+        with editors.temp() as t:
+            f = Path(t)/('install.ps1' if windows.ON else 'install.sh'); f.write_bytes(text); p = self.start(j, windows.installer(f) if windows.ON else [k['shell'], str(f)], cwd=t, stdin=sp.DEVNULL, env={**os.environ, 'CODEX_NON_INTERACTIVE': '1'})
             late = threading.Timer(900, editors.stop, [p]); late.start(); out = p.communicate()[0]; late.cancel()
         if p.returncode: raise Refused('설치하지 못했습니다: ' + (re.sub(r'\x1b\[[\d;?]*[a-zA-Z]', '', out).strip()[-200:] or '이유 없음'))
     def login(self, id, j, k, cmd):

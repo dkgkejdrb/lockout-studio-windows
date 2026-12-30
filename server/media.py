@@ -5,9 +5,9 @@ film/lines = [{ id, t, end, who, text }]               언제 누가 무슨 말�
 film/ref   = { file, name, at }                        나란히 놓고 볼 원본 영상
 소리는 어느 브라우저에서나 정확히 맞도록 WAV로, 영상은 앞뒤로 빨리 옮겨 다닐 수 있는 작은 MP4로 바꿔 둔다.
 """
-import array, json, math, os, re, subprocess as sp, sys, threading, time, uuid
+import array, json, math, re, subprocess as sp, sys, threading, time, uuid
 from pathlib import Path
-from .docs import ID, LOCK, ROOT, Refused, write
+from .docs import ID, LOCK, ROOT, Refused, swap, write
 from .voice import tool
 
 KINDS = {'.mp4', '.mov', '.m4v', '.mkv', '.webm', '.avi', '.wav', '.mp3', '.m4a', '.aac', '.flac', '.ogg', '.opus', '.aif', '.aiff'}
@@ -38,7 +38,7 @@ def probe(src):
 
 def run(job, cmd, seconds):
     """ffmpeg를 돌리며 얼마나 됐는지 적는다."""
-    p = sp.Popen([tool('ffmpeg'), '-y', '-v', 'error', *SAFE, '-progress', 'pipe:1', *cmd], stdout=sp.PIPE, stderr=sp.PIPE, text=True); err = []
+    p = sp.Popen([tool('ffmpeg'), '-y', '-v', 'error', *SAFE, '-progress', 'pipe:1', *cmd], stdout=sp.PIPE, stderr=sp.PIPE, text=True, encoding='utf-8', errors='replace'); err = []
     reader = threading.Thread(target=lambda: err.append(p.stderr.read()), daemon=True); reader.start()
     for line in p.stdout:
         if line.startswith('out_time_us=') and line[12:].strip().isdigit() and seconds: job['part'] = min(1, int(line[12:]) / 1e6 / seconds)
@@ -76,7 +76,7 @@ def add(job, store, src, name, at, setup, picture):
     p = probe(src); key = uuid.uuid4().hex[:10]; title = Path(name).stem[:100] or '소리'; made, ops, v = {}, [], p['video'] if picture else None
     if v:
         out = store.dir/'ref'/f'{key}.mp4'; out.parent.mkdir(parents=True, exist_ok=True); tmp = out.with_suffix('.part.mp4'); job.update(step='원본 영상을 준비하는 중', part=0)
-        try: run(job, ['-i', str(src), '-map', '0:V:0', '-an', '-sn', '-dn', '-vf', "scale='trunc(min(960,iw)/2)*2':-2", *'-c:v libx264 -pix_fmt yuv420p -preset veryfast -crf 23 -g 12 -movflags +faststart'.split(), str(tmp)], p['seconds']); os.replace(tmp, out)
+        try: run(job, ['-i', str(src), '-map', '0:V:0', '-an', '-sn', '-dn', '-vf', "scale='trunc(min(960,iw)/2)*2':-2", *'-c:v libx264 -pix_fmt yuv420p -preset veryfast -crf 23 -g 12 -movflags +faststart'.split(), str(tmp)], p['seconds']); swap(tmp, out)
         finally: tmp.unlink(missing_ok=True)
         made['ref'] = dict(file=out.name, name=title, at=at); ops.append(dict(op='set', path='film/ref', value=made['ref']))
         if setup and v['width'] and v['height']:
@@ -84,7 +84,7 @@ def add(job, store, src, name, at, setup, picture):
             ops += [dict(op='set', path=f'film/{a}', value=b) for a, b in (('width', even(v['width'])), ('height', even(v['height'])), ('fps', fps))]
     if p['sound']:
         out = store.dir/'sound'/f'{key}.wav'; out.parent.mkdir(parents=True, exist_ok=True); tmp = out.with_suffix('.part.wav'); job.update(step='소리를 준비하는 중', part=0)
-        try: run(job, ['-i', str(src), '-map', '0:a:0', '-vn', *'-af aresample=async=1:first_pts=0 -ac 2 -ar 48000 -c:a pcm_s16le'.split(), str(tmp)], p['seconds']); os.replace(tmp, out)
+        try: run(job, ['-i', str(src), '-map', '0:a:0', '-vn', *'-af aresample=async=1:first_pts=0 -ac 2 -ar 48000 -c:a pcm_s16le'.split(), str(tmp)], p['seconds']); swap(tmp, out)
         finally: tmp.unlink(missing_ok=True)
         w = peaks(out); write(out.with_suffix('.json'), json.dumps(w)); made['sound'] = dict(file=out.name, name=title, at=at)
     if not made: raise Refused('이 파일에는 소리가 없습니다')

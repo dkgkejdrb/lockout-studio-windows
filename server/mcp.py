@@ -5,6 +5,7 @@
 """
 import json, os, subprocess as sp, sys, threading, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from . import windows
 from .docs import ROOT
 
 PORT = int(os.environ.get('STUDIO_PORT', 8771)); URL = f'http://127.0.0.1:{PORT}'
@@ -40,7 +41,7 @@ def post(path, body, timeout=90):
     r = urllib.request.Request(URL + path, json.dumps(body).encode(), {'Content-Type': 'application/json', 'X-Studio': '1'})
     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(r, timeout=timeout) as f: return json.loads(f.read())
 def alive():
-    try: return post('/api/hello', {}, 5).get('studio') == str(ROOT)
+    try: return os.path.normcase(str(post('/api/hello', {}, 5).get('studio'))) == os.path.normcase(str(ROOT))
     except urllib.error.HTTPError: return False
     except (OSError, ValueError): return None
 starting = threading.Lock()
@@ -50,7 +51,7 @@ def ensure():
         up = alive()
         if up is None:
             (ROOT/'.studio').mkdir(exist_ok=True)
-            with open(ROOT/'.studio/server.log', 'ab') as log: sp.Popen([sys.executable, '-m', 'server.app', '--no-open', '--port', str(PORT)], cwd=ROOT, stdin=sp.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+            with open(ROOT/'.studio/server.log', 'ab') as log: sp.Popen([sys.executable, '-m', 'server.app', '--no-open', '--port', str(PORT)], cwd=ROOT, stdin=sp.DEVNULL, stdout=log, stderr=log, start_new_session=True, **windows.HIDDEN)
             for _ in range(50):
                 time.sleep(.2); up = alive()
                 if up is not None: break

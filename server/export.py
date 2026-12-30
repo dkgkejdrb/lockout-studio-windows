@@ -1,7 +1,7 @@
 """화면이 보내는 프레임을 FFmpeg로 묶고, 컷별 자료 폴더를 만든다."""
 import atexit, json, re, subprocess as sp, threading, time, uuid
 from pathlib import Path
-from .docs import Refused, write
+from .docs import Refused, swap, write
 from .voice import tool
 
 JOBS, LOCK = {}, threading.Lock()
@@ -39,7 +39,12 @@ def finish(id):
     if not j: raise Refused('내보내기를 찾지 못했습니다')
     j['p'].stdin.close(); err = j['p'].stderr.read().decode(errors='replace')
     if j['p'].wait(120) or not j['n']: j['tmp'].unlink(missing_ok=True); raise Refused('영상을 만들지 못했습니다: ' + err[-300:])
-    j['tmp'].replace(j['out']); return j['out']
+    try: swap(j['tmp'], j['out'])
+    except PermissionError:   # Windows: 앞서 내보낸 영상을 재생 프로그램이 열고 있으면 덮어쓸 수 없다. 새 이름으로 둔다
+        out, n = j['out'], 2
+        while (new := out.with_name(f'{out.stem}-{n}{out.suffix}')).exists(): n += 1
+        swap(j['tmp'], new); return new
+    return j['out']
 
 def sweep(old=120):
     """화면이 사라져 프레임이 끊긴 내보내기를 치운다. 그대로 두면 FFmpeg와 쓰다 만 파일이 남는다."""

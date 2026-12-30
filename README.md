@@ -1,5 +1,14 @@
 # Blockout Studio
 
+> **Windows에서 켜지도록 고친 비공식 판입니다.** 원작자가 만든 공식판이 아닙니다.
+>
+> - **원본:** [juliuschun/blockout-studio](https://github.com/juliuschun/blockout-studio) (커밋 `54313c4`, 2026년 12월 25일)
+> - **원작자와 라이선스:** juliuschun, [MIT 라이선스](LICENSE). 고친 부분도 같은 조건입니다.
+> - **시험 상태:** 아직 실제 Windows PC에서 시험하기 전입니다. 확인한 것과 못 한 것은 [WINDOWS.md](WINDOWS.md)에 있습니다.
+> - **Windows에서 켜기:** 압축을 풀고 `Start-Windows.bat`을 두 번 누릅니다. 준비물과 바뀐 곳도 [WINDOWS.md](WINDOWS.md)에 있습니다.
+>
+> *Unofficial Windows-ready version of the original project above. Not made or endorsed by the original author. Not yet tested on a real Windows PC. Everything below is the original README, written for the Mac.*
+
 [한국어](README.ko.md)
 
 **Block out a film scene in 3D by talking, clicking and dragging, before you spend anything on AI video.**
