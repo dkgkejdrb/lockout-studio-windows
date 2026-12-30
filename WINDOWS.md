@@ -24,6 +24,28 @@ Python은 [python.org](https://www.python.org/downloads/)에서 받아도 됩니
 
 "스마트 앱 컨트롤"이 켜진 Windows 11은 인터넷에서 받은 bat 파일을 막을 수 있습니다. 그때는 ZIP 대신 `git clone`으로 받거나, 압축을 풀기 전에 ZIP 파일의 **속성 > 차단 해제**를 켜세요.
 
+## AI 연결
+
+왼쪽 아래 **AI 연결**에서 Claude나 ChatGPT 하나만 연결하면 됩니다.
+
+- **설치하기**가 받는 것은 Claude Code와 Codex입니다. Claude 데스크톱 앱, ChatGPT 앱과는 다른 프로그램이라 앱이 이미 있어도 따로 설치해야 합니다.
+- 설치하기가 안 되면 시작 메뉴에서 PowerShell을 열고 아래 명령을 붙여 넣으세요. 끝나고 AI 연결 창에서 **다시 확인**을 누르면 됩니다. 스튜디오를 다시 켤 필요는 없습니다.
+
+```powershell
+irm https://claude.ai/install.ps1 | iex
+```
+
+```powershell
+irm https://chatgpt.com/codex/install.ps1 | iex
+```
+
+## 새 판으로 바꾸기
+
+1. 스튜디오의 검은 창을 닫습니다. 켜 둔 채로는 옛 판이 계속 보입니다.
+2. ZIP을 새로 받아 새 폴더에 풉니다. `git clone`으로 받았다면 그 폴더에서 `git pull`을 하면 됩니다.
+3. 옛 폴더에서 만든 작품이 있으면 `films` 안의 그 작품 폴더를 새 폴더의 `films`로 복사합니다.
+4. 새 폴더의 `Start-Windows.bat`을 켭니다. 검은 창 첫 줄에 `판 3`처럼 어느 판인지 나옵니다.
+
 ## 무엇이 바뀌었나
 
 | 원본에서 막히던 곳 | 고친 것 |
@@ -31,7 +53,7 @@ Python은 [python.org](https://www.python.org/downloads/)에서 받아도 됩니
 | 켜는 파일이 Mac용 sh | `Start-Windows.bat`, `studio.cmd`, `setup.cmd` 추가. Python을 찾고, 없으면 설치 방법을 알려 줌 |
 | Claude Code와 Codex 연결이 `/bin/sh`를 부름 | `.mcp.json`과 `.codex/config.toml`이 `bin/studio`를 부름. Windows는 `studio.cmd`, Mac은 원래의 `studio`가 켜짐 |
 | AI 프로그램 찾기와 멈추기 | Windows의 설치 위치에서 찾고, 이름이 같은 Claude 데스크톱 앱은 건너뜀. 멈추면 딸린 프로그램까지 끔 |
-| `AI 연결`의 설치 단추 | Windows용 공식 설치 파일(install.ps1)을 씀 |
+| `AI 연결`의 설치 단추 | Windows용 공식 설치 파일(install.ps1)을 씀. 받지 못하면 이유와 직접 설치하는 명령을 보여 줌 |
 | 열려 있는 파일을 바꾸지 못함 | 잠깐 기다렸다 다시 저장. 내보낸 영상을 재생 중이면 `이름-2.mp4`로 저장 |
 | 두 번 켜면 같은 포트에 겹쳐 켜짐 | 이미 켜져 있으면 알려 주고, `Start-Windows.bat`은 화면만 다시 엶 |
 | 한글 폴더와 한글 컴퓨터 이름 | 글자를 UTF-8로 다루고, 켤 때 컴퓨터 이름을 묻지 않음 |
@@ -54,17 +76,16 @@ GitHub이 빌려주는 진짜 Windows 컴퓨터(Windows Server 2025, Python 3.15
 - [x] `Start-Windows.bat`으로 켜기, 두 번 켰을 때 화면만 다시 열기, 고친 코드로 다시 켜기
 - [x] PowerShell과 Git Bash에서 켜기, `setup`으로 준비물 점검하기, `winget`으로 FFmpeg 설치하기
 - [x] '노을 코트' 열기, 편집본(컷 25개), 카메라 단추, 말로 부탁하기(가짜 Claude), 되돌리기, 소리가 든 MP4 내보내기
-- [x] `AI 연결`의 단추로 Claude Code 설치하기
+- [x] `AI 연결`의 단추로 Claude Code와 Codex 설치하기. 스튜디오를 켜 둔 채 PowerShell이나 `winget`으로 직접 설치해도 바로 알아봄
 - [x] 진짜 Claude Code가 스튜디오에 연결되기(로그인 전까지). 이름에 한글과 빈칸이 든 폴더에서도 연결됨
-- [x] 자체 시험 60개 중 Windows에 해당하는 49개 통과
+- [x] 자체 시험 61개 중 Windows에 해당하는 50개 통과
 
 Python이 없을 때의 한국어 안내는 Wine(리눅스에서 Windows 프로그램을 돌려 주는 도구)으로 확인했습니다. 리눅스에서는 원본의 자체 시험이 고치기 전과 똑같이 모두 통과합니다.
 
-아직 확인하지 못한 것입니다.
+개인 Windows PC 한 대에서 켜기까지 확인했습니다. 아직 확인하지 못한 것입니다.
 
-- [ ] 개인 PC의 Windows 10과 11에서 켜기, 처음 켤 때의 경고 창
 - [ ] 로그인한 진짜 Claude Code와 Codex로 말로 고치기
-- [ ] Codex 설치 단추와 Codex 연결
+- [ ] Codex에서 스튜디오 도구 부르기
 - [ ] 한글 사용자 이름, OneDrive 안의 바탕화면
 - [ ] Mac에서 다시 켜 보기
 
