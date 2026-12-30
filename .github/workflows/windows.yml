@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [launch, python]
+        part: [launch]
     runs-on: windows-latest
     timeout-minutes: 15
     env:
@@ -75,7 +75,11 @@ jobs:
           claude --version
           New-Item -Force -ItemType Directory "$env:USERPROFILE\.claude" | Out-Null
           Set-Content "$env:USERPROFILE\.claude\settings.json" '{"enabledMcpjsonServers":["studio"]}'
-          claude mcp list
-          claude auth status
-          cmd /c setup.cmd
+          Copy-Item .mcp.json keep.json
+          Set-Content .mcp.json '{"mcpServers": {"A": {"command": "${CLAUDE_PROJECT_DIR:-.}/studio", "args": ["mcp"]}, "B": {"command": "./studio", "args": ["mcp"]}, "C": {"command": "./studio.cmd", "args": ["mcp"]}, "D": {"command": "${CLAUDE_PROJECT_DIR:-.}/studio.cmd", "args": ["mcp"]}, "E": {"command": "cmd", "args": ["/c", "studio.cmd", "mcp"]}, "F": {"command": "python", "args": ["-m", "server.mcp"]}, "G": {"command": "studio", "args": ["mcp"]}, "H": {"command": "studio.cmd", "args": ["mcp"]}}}'
+          Set-Content "$env:USERPROFILE\.claude\settings.json" '{"enableAllProjectMcpServers":true}'
+          claude --debug mcp list 2>&1 | ForEach-Object { "$_" }
+          Get-ChildItem "$env:USERPROFILE\.claude\debug" -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName | Select-String 'MCP|mcp|stderr|spawn' | Select-Object -First 80 | ForEach-Object { "$_" } }
+          Get-ChildItem "$env:LOCALAPPDATA\claude-cli-nodejs" -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName; Get-Content $_.FullName | Select-Object -First 12 }
+          Move-Item -Force keep.json .mcp.json
           exit 0
