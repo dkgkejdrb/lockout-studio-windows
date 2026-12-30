@@ -10,8 +10,9 @@ const WHO = {
   claude: ['Claude', tr('Claude 구독(Pro, Max, Team 등)이 필요합니다. 무료 플랜으로는 쓸 수 없습니다.'), 'Claude Code', tr('Claude 계정으로 로그인')],
   codex: ['ChatGPT', tr('ChatGPT 계정의 Codex 사용량을 씁니다.'), 'Codex', tr('ChatGPT로 로그인')] };
 /** Windows에서만 보인다. 데스크톱 앱만 깔고 막히는 일이 많아, 다른 프로그램임을 알리고 직접 설치하는 공식 명령도 보여 준다. */
-const PC = document.documentElement.dataset.os === 'win', HAND = { claude: ['irm https://claude.ai/install.ps1 | iex', tr('Claude 데스크톱 앱과는 다른 프로그램입니다. 앱이 이미 있어도 이것을 따로 설치해야 합니다.')], codex: ['irm https://chatgpt.com/codex/install.ps1 | iex', tr('ChatGPT 앱과는 다른 프로그램입니다. 앱이 이미 있어도 이것을 따로 설치해야 합니다.')] };
+const PC = document.documentElement.dataset.os === 'win', HAND = { claude: ['irm https://claude.ai/install.ps1 | iex', tr('Claude 데스크톱 앱과는 다른 프로그램입니다. 앱이 이미 있어도 이것을 따로 설치해야 합니다.')], codex: ['powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://chatgpt.com/codex/install.ps1 | iex"', tr('ChatGPT 앱과는 다른 프로그램입니다. 앱이 이미 있어도 이것을 따로 설치해야 합니다.'), 'winget install -e --id OpenAI.Codex'] };
 const byHand = a => [h('p', {}, HAND[a.id][1]), h('p', {}, tr('설치하기가 안 되면 시작 메뉴에서 PowerShell을 열고 이 명령을 붙여 넣으세요. 끝나면 다시 확인을 누르세요.')), h('p', {}, h('code', { style: 'user-select:all;overflow-wrap:anywhere' }, HAND[a.id][0])),
+  HAND[a.id][2] && h('p', {}, tr('이것도 안 되면'), ' ', h('code', { style: 'user-select:all' }, HAND[a.id][2])),
   h('div', { class: 'row' }, h('button', { onclick: guard(async () => { await navigator.clipboard.writeText(HAND[a.id][0]); toast(tr('명령을 복사했습니다')); }) }, tr('명령 복사')), h('button', { onclick: guard(() => again(a.id)) }, tr('다시 확인')))];
 /** 밖에서 직접 설치하거나 로그인하고 돌아왔을 때 다시 본다. id는 다시 확인 단추를 누른 쪽. */
 async function again(id) {

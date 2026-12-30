@@ -12,7 +12,7 @@ from .docs import Refused
 KINDS = {
     'claude': dict(script='https://claude.ai/install.sh', shell='/bin/bash', login=dict(plan=['auth', 'login', '--claudeai'], api=['auth', 'login', '--console']), logout=['auth', 'logout'], site=r'https://(?:claude\.ai|claude\.com|platform\.claude\.com|console\.anthropic\.com)/\S+'),
     'codex': dict(script='https://chatgpt.com/codex/install.sh', shell='/bin/sh', login=dict(plan=['login']), logout=['logout'], site=r'https://auth\.openai\.com/\S+')}
-if windows.ON: KINDS['claude']['script'], KINDS['codex']['script'] = 'https://claude.ai/install.ps1', 'https://chatgpt.com/codex/install.ps1'
+if windows.ON: KINDS['claude'].update(script='https://claude.ai/install.ps1', winget='Anthropic.ClaudeCode'); KINDS['codex'].update(script='https://chatgpt.com/codex/install.ps1', winget='OpenAI.Codex')
 WAIT = 600   # 로그인 창을 기다리는 시간(초)
 
 class Connect:
@@ -68,8 +68,12 @@ class Connect:
         with editors.temp() as t:
             f = Path(t)/('install.ps1' if windows.ON else 'install.sh'); f.write_bytes(text); p = self.start(j, windows.installer(f) if windows.ON else [k['shell'], str(f)], cwd=t, stdin=sp.DEVNULL, env={**(windows.clean() if windows.ON else os.environ), 'CODEX_NON_INTERACTIVE': '1'})
             late = threading.Timer(900, editors.stop, [p]); late.start(); out = p.communicate()[0]; late.cancel()
+        got = lambda: any(e.find() for e in editors.ALL.values() if KINDS[e.id] is k)
+        if windows.ON and not j.get('stopped') and (p.returncode or not got()) and 'STUDIO_INSTALL_URL' not in os.environ and (cmd := windows.winget(k['winget'])):
+            q = self.start(j, cmd, stdin=sp.DEVNULL); late = threading.Timer(900, editors.stop, [q]); late.start(); q.communicate(); late.cancel()
+            if got(): return
         if p.returncode: raise Refused('설치하지 못했습니다: ' + (re.sub(r'\x1b\[[\d;?]*[a-zA-Z]', '', out).strip()[-200:] or '이유 없음'))
-        if windows.ON and not any(e.find() for e in editors.ALL.values() if KINDS[e.id] is k): raise Refused('설치하지 못했습니다: 설치 프로그램은 끝났지만 실행 파일을 찾지 못했습니다')
+        if windows.ON and not got(): raise Refused('설치하지 못했습니다: 설치 프로그램은 끝났지만 실행 파일을 찾지 못했습니다')
     def login(self, id, j, k, cmd):
         """공식 로그인 명령이 스스로 브라우저를 연다. 안 열릴 때를 위해 그 주소만 화면에 넘긴다. 출력은 기록하지 않는다."""
         p = self.start(j, cmd, stdin=sp.PIPE); late = threading.Timer(WAIT, lambda: (j.update(late=True), editors.stop(p))); late.start()

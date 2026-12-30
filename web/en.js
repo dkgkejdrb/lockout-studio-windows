@@ -366,6 +366,7 @@ export const EN = {
   'Claude 데스크톱 앱과는 다른 프로그램입니다. 앱이 이미 있어도 이것을 따로 설치해야 합니다.': 'This is not the Claude desktop app. Install it even if you already have the app.',
   'ChatGPT 앱과는 다른 프로그램입니다. 앱이 이미 있어도 이것을 따로 설치해야 합니다.': 'This is not the ChatGPT app. Install it even if you already have the app.',
   '설치하기가 안 되면 시작 메뉴에서 PowerShell을 열고 이 명령을 붙여 넣으세요. 끝나면 다시 확인을 누르세요.': 'If Install does not work, open PowerShell from the Start menu and paste this command. Then press Check again.',
+  '이것도 안 되면': 'If that fails too:',
   '명령 복사': 'Copy command',
   '명령을 복사했습니다': 'Command copied',
   '다시 확인': 'Check again',
