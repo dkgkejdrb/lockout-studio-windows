@@ -28,7 +28,7 @@ const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH }, a
 const server = process.env.STUDIO_RUN ? spawn(process.env.STUDIO_RUN, [dir, bin, ...args], { stdio: 'inherit' }) : win ? spawn(`"${path.join(dir, 'studio.cmd')}" ${args.join(' ')}`, { env, shell: true, stdio: 'inherit' }) : spawn(path.join(dir, 'studio'), args, { env, stdio: 'inherit' });
 const call = async (p, body) => { const r = await fetch(url + p, body ? { method: 'POST', headers: { 'X-Studio': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}); const j = await r.json(); assert(r.ok, `${p}: ${j.error}`); return j; };
 const until = async (f, what, n = 300) => { for (let i = 0; i < n; i++) { try { const v = await f(); if (v) return v; } catch { /* 아직 */ } await sleep(100); } throw new Error(`끝나지 않음: ${what}`); };
-let chrome, code = 0; const began = Date.now(), step = t => console.log(`✓ ${t} (${Math.round((Date.now() - began) / 1000)}초)`);
+let chrome, code = 0, state; const began = Date.now(), step = t => console.log(`✓ ${t} (${Math.round((Date.now() - began) / 1000)}초)`);
 try {
   await until(() => call('api/hello', {}), '서버 켜기', 200); await call('api/lang', { lang: 'ko' }); await call('api/film', { open: 'sunset-court' }); step('서버 켜기');
   chrome = spawn(exe, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${path.join(tmp, 'profile')}`, '--no-first-run', '--window-size=1440,900', '--mute-audio', '--enable-unsafe-swiftshader', ...(process.env.CHROME_ARGS ?? '').split(' ').filter(Boolean), url], { stdio: 'ignore' });
@@ -39,6 +39,7 @@ try {
   const run = async js => { const r = await cdp('Runtime.evaluate', { expression: `(async () => { ${js} })()`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; };
   const shot = async name => { const { data } = await cdp('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(out, `${name}.png`), Buffer.from(data, 'base64')); };
   const click = text => run(`const b = [...document.querySelectorAll('button')].find(b => b.offsetParent && b.textContent.trim().startsWith(${JSON.stringify(text)})); if (!b) throw new Error('단추 없음: ' + ${JSON.stringify(text)}); b.click();`);
+  state = async () => ({ errors, page: await run(`return { ready: document.readyState, studio: !!window.studio, film: !!window.studio?.A.film, toast: document.getElementById('toast')?.textContent, slow: performance.getEntriesByType('resource').length }`) });
   await cdp('Runtime.enable'); await cdp('Page.enable');
   await until(() => run(`return window.studio?.A.film && document.getElementById('film-name').textContent`), '작품 그리기', 900); await sleep(1500);
   const S = await call('api/state'); assert.equal(await run('return studio.S.id'), 'sunset-court'); assert.equal(await run('return document.querySelectorAll("[data-go]").length'), 4); await shot('1_노을코트'); step(`'노을 코트' 열기: 씬 4개`);
@@ -58,7 +59,7 @@ try {
   const [file, link] = await made(); assert(!link.includes('\\'), link); assert.equal((await fetch(url + link.slice(1))).headers.get('content-type'), 'video/mp4'); const real = process.env.STUDIO_RUN ? file.replace(/^Z:/, '').replaceAll('\\', '/') : file; fs.copyFileSync(real, path.join(out, 'cut.mp4')); await sleep(1500); await shot('5_내보내기');
   const v = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,width,height,nb_frames', '-of', 'json', real], { encoding: 'utf8' }); console.log('  ' + (v.stdout || String(v.error)).replace(/\s+/g, ' ')); step(`MP4 내보내기: ${path.win32.basename(real)} ${Math.round(fs.statSync(real).size / 1024)}KB`);
   const [again] = await made(); step(`같은 영상을 다시 내보내기: ${path.win32.basename(again)}`); assert.deepEqual(errors, []);
-} catch (e) { console.error(e); code = 1; }
+} catch (e) { console.error(e); code = 1; await Promise.race([state?.().then(s => console.error(s), e => console.error(String(e))), sleep(5000)]); }
 finally {
   chrome?.kill(); if (win) spawnSync('taskkill', ['/F', '/T', '/PID', String(server.pid)]); else server.kill('SIGINT'); await sleep(800); try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* 남아도 된다 */ }
 }
