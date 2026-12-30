@@ -47,6 +47,12 @@ def installer(file):
     path = str(file).replace("'", "''")
     return ['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', f"[Console]::OutputEncoding = [Text.Encoding]::UTF8; & '{path}'; exit $LASTEXITCODE"]
 
+def fetch(url):
+    """공식 설치 파일 받기. 공식 안내처럼 Windows에 들어 있는 curl로 받는다(파이썬으로 부르면 403으로 거절된다)."""
+    r = sp.run([os.path.join(os.environ.get('SystemRoot', 'C:/Windows'), 'System32/curl.exe'), '-fsSL', '--max-time', '60', url], stdin=sp.DEVNULL, capture_output=True)
+    if r.returncode: raise OSError(r.returncode)
+    return r.stdout
+
 HIDDEN = dict(creationflags=sp.CREATE_NO_WINDOW | sp.CREATE_NEW_PROCESS_GROUP) if ON else {}
 
 def restart(root, args):

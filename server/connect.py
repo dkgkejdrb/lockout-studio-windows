@@ -58,7 +58,10 @@ class Connect:
         return p
     def install(self, j, k):
         try:
-            with urllib.request.urlopen(os.environ.get('STUDIO_INSTALL_URL') or k['script'], timeout=30) as r: text = r.read(2_000_000)
+            url = os.environ.get('STUDIO_INSTALL_URL') or k['script']
+            if windows.ON: text = windows.fetch(url)
+            else:
+                with urllib.request.urlopen(url, timeout=30) as r: text = r.read(2_000_000)
         except OSError: raise Refused('설치 파일을 받지 못했습니다. 인터넷 연결을 확인해 주세요') from None
         if text.lstrip(b'\xef\xbb\xbf \r\n\t').startswith(b'<') if windows.ON else not text.startswith(b'#!'): raise Refused('공식 설치 파일이 예상과 달라 멈췄습니다. 잠시 뒤 다시 해 주세요')
         with editors.temp() as t:

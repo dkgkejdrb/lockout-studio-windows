@@ -70,13 +70,12 @@ jobs:
         if: matrix.part == 'launch'
         shell: pwsh
         run: |
-          python -c "import urllib.request as u`nfor x in ('https://claude.ai/install.ps1','https://chatgpt.com/codex/install.ps1'):`n  try: r=u.urlopen(x,timeout=30); print(x, r.status, r.url, r.read(200))`n  except Exception as e: print(x, repr(e), dict(getattr(e,'headers',{}) or {}))"
-          curl.exe -sSL -o NUL -w "curl %{http_code} %{url_effective}`n" https://claude.ai/install.ps1
-          powershell -NoProfile -Command "`$s = irm https://claude.ai/install.ps1; `$s.Length; `$s.Substring(0,900)"
           python -c "import sys,time; from server.connect import Connect; c=Connect(); c.do('claude','install'); t=time.time()`nwhile c.state()[0]['doing'] and time.time()-t<300: time.sleep(1)`nprint(c.state()[0], round(time.time()-t))"
           $env:PATH = "$env:USERPROFILE\.local\bin;$env:PATH"
           claude --version
           New-Item -Force -ItemType Directory "$env:USERPROFILE\.claude" | Out-Null
           Set-Content "$env:USERPROFILE\.claude\settings.json" '{"enabledMcpjsonServers":["studio"]}'
           claude mcp list
+          claude auth status
+          cmd /c setup.cmd
           exit 0
