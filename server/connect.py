@@ -65,9 +65,10 @@ class Connect:
         except OSError: raise Refused('설치 파일을 받지 못했습니다. 인터넷 연결을 확인해 주세요') from None
         if text.lstrip(b'\xef\xbb\xbf \r\n\t').startswith(b'<') if windows.ON else not text.startswith(b'#!'): raise Refused('공식 설치 파일이 예상과 달라 멈췄습니다. 잠시 뒤 다시 해 주세요')
         with editors.temp() as t:
-            f = Path(t)/('install.ps1' if windows.ON else 'install.sh'); f.write_bytes(text); p = self.start(j, windows.installer(f) if windows.ON else [k['shell'], str(f)], cwd=t, stdin=sp.DEVNULL, env={**os.environ, 'CODEX_NON_INTERACTIVE': '1'})
+            f = Path(t)/('install.ps1' if windows.ON else 'install.sh'); f.write_bytes(text); p = self.start(j, windows.installer(f) if windows.ON else [k['shell'], str(f)], cwd=t, stdin=sp.DEVNULL, env={**{k: v for k, v in os.environ.items() if not (windows.ON and k.upper() == 'PSMODULEPATH')}, 'CODEX_NON_INTERACTIVE': '1'})
             late = threading.Timer(900, editors.stop, [p]); late.start(); out = p.communicate()[0]; late.cancel()
         if p.returncode: raise Refused('설치하지 못했습니다: ' + (re.sub(r'\x1b\[[\d;?]*[a-zA-Z]', '', out).strip()[-200:] or '이유 없음'))
+        if windows.ON and not any(e.find() for e in editors.ALL.values() if KINDS[e.id] is k): raise Refused('설치하지 못했습니다: 설치 프로그램은 끝났지만 실행 파일을 찾지 못했습니다')
     def login(self, id, j, k, cmd):
         """공식 로그인 명령이 스스로 브라우저를 연다. 안 열릴 때를 위해 그 주소만 화면에 넘긴다. 출력은 기록하지 않는다."""
         p = self.start(j, cmd, stdin=sp.PIPE); late = threading.Timer(WAIT, lambda: (j.update(late=True), editors.stop(p))); late.start()

@@ -43,9 +43,9 @@ def stop(p):
     if p.poll() is None: sp.run(['taskkill', '/F', '/T', '/PID', str(p.pid)], stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=sp.DEVNULL)
 
 def installer(file):
-    """받아 둔 공식 설치 파일(ps1)을 돌리는 명령."""
+    """받아 둔 공식 설치 파일(ps1)을 돌리는 명령. PowerShell 7에서 켰으면 그 모듈 경로 때문에 Windows의 PowerShell이 제 기능을 찾지 못하므로 connect.py가 PSModulePath를 빼고 부른다."""
     path = str(file).replace("'", "''")
-    return ['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', f"[Console]::OutputEncoding = [Text.Encoding]::UTF8; & '{path}'; exit $LASTEXITCODE"]
+    return ['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', f"[Console]::OutputEncoding = [Text.Encoding]::UTF8; $ErrorActionPreference = 'Stop'; & '{path}'; exit [int]$LASTEXITCODE"]
 
 def fetch(url):
     """공식 설치 파일 받기. 공식 안내처럼 Windows에 들어 있는 curl로 받는다(파이썬으로 부르면 403으로 거절된다)."""
