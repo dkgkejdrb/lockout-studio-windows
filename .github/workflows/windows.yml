@@ -131,8 +131,8 @@ jobs:
           $env:CODEX_NON_INTERACTIVE = '1'
           ((irm https://chatgpt.com/codex/install.ps1) -split "`n") | Select-String -Context 6,8 OSArchitecture | ForEach-Object { "$_" }
           Set-Content t.ps1 -Encoding UTF8 @"
-          Add-Type -TypeDefinition 'namespace System.Runtime.InteropServices { public static class RuntimeInformation { public static bool IsOSPlatform(object p) { return true; } } }'
-          [System.Runtime.InteropServices.RuntimeInformation].Assembly.FullName
+          `$fake = Add-Type -PassThru -TypeDefinition 'namespace Old { public static class RuntimeInformation { public static bool IsOSPlatform(object p) { return true; } } }'
+          [psobject].Assembly.GetType('System.Management.Automation.TypeAccelerators')::Add('System.Runtime.InteropServices.RuntimeInformation', `$fake)
           "== old"
           try { irm https://chatgpt.com/codex/install.ps1 | iex } catch { `$_.Exception.Message; `$_.FullyQualifiedErrorId }
           "== new"
