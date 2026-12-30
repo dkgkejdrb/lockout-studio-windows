@@ -28,25 +28,42 @@ Python은 [python.org](https://www.python.org/downloads/)에서 받아도 됩니
 
 왼쪽 아래 **AI 연결**에서 Claude나 ChatGPT 하나만 연결하면 됩니다.
 
-- **설치하기**가 받는 것은 Claude Code와 Codex입니다. Claude 데스크톱 앱, ChatGPT 앱과는 다른 프로그램이라 앱이 이미 있어도 따로 설치해야 합니다.
-- 설치하기가 안 되면 시작 메뉴에서 PowerShell을 열고 아래 명령을 붙여 넣으세요. 끝나고 AI 연결 창에서 **다시 확인**을 누르면 됩니다. 스튜디오를 다시 켤 필요는 없습니다.
+설치하기가 받는 것은 Claude Code와 Codex입니다. Claude 데스크톱 앱, ChatGPT 앱과는 다른 프로그램이라 앱이 이미 있어도 따로 설치해야 합니다.
 
-```powershell
-irm https://claude.ai/install.ps1 | iex
-```
+### ChatGPT 연결
+
+두 방법 중 하나만 하면 됩니다.
+
+**방법 1. 설치하기 단추:** AI 연결 창의 ChatGPT에서 **설치하기**를 누릅니다.
+
+**방법 2. PowerShell:** 시작 메뉴에서 PowerShell을 엽니다. **관리자 권한으로 열지 않습니다.** 창 제목이 "관리자:"로 시작하면 닫고 그냥 다시 엽니다. 아래 두 명령 중 하나를 붙여 넣고, 끝나면 AI 연결 창에서 **다시 확인**을 누릅니다.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://chatgpt.com/codex/install.ps1 | iex"
 ```
 
-위는 Claude Code, 아래는 Codex입니다. Codex를 `irm`만으로 설치하면 `'OSArchitecture' 속성을 찾을 수 없습니다`라는 오류가 나는 PC가 있어 새 PowerShell로 부릅니다. 그래도 안 되면 `winget install -e --id OpenAI.Codex`를 쓰세요.
+```powershell
+irm https://chatgpt.com/codex/install.ps1 | iex
+```
+
+아래의 짧은 명령에서 `'OSArchitecture' 속성을 찾을 수 없습니다`라는 오류가 나면 위의 긴 명령을 쓰세요. 둘 다 안 되면 `winget install -e --id OpenAI.Codex`로도 설치됩니다.
+
+설치한 뒤에는 어느 방법이든 AI 연결 창에서 **ChatGPT로 로그인**을 누릅니다.
+
+### Claude 연결
+
+AI 연결 창의 Claude에서 **설치하기**를 누르거나, 관리자 권한 없이 연 PowerShell에 아래 명령을 붙여 넣고 **다시 확인**을 누릅니다. 그다음 **Claude 계정으로 로그인**을 누릅니다.
+
+```powershell
+irm https://claude.ai/install.ps1 | iex
+```
 
 ## 새 판으로 바꾸기
 
 1. 스튜디오의 검은 창을 닫습니다. 켜 둔 채로는 옛 판이 계속 보입니다.
 2. ZIP을 새로 받아 새 폴더에 풉니다. `git clone`으로 받았다면 그 폴더에서 `git pull`을 하면 됩니다.
 3. 옛 폴더에서 만든 작품이 있으면 `films` 안의 그 작품 폴더를 새 폴더의 `films`로 복사합니다.
-4. 새 폴더의 `Start-Windows.bat`을 켭니다. 검은 창 첫 줄에 `판 4`처럼 어느 판인지 나옵니다.
+4. 새 폴더의 `Start-Windows.bat`을 켭니다. 검은 창 첫 줄에 `판 5`처럼 어느 판인지 나옵니다.
 
 ## 무엇이 바뀌었나
 
@@ -85,7 +102,7 @@ GitHub이 빌려주는 진짜 Windows 컴퓨터(Windows Server 2025, Python 3.15
 
 Python이 없을 때의 한국어 안내는 Wine(리눅스에서 Windows 프로그램을 돌려 주는 도구)으로 확인했습니다. 리눅스에서는 원본의 자체 시험이 고치기 전과 똑같이 모두 통과합니다.
 
-개인 Windows PC 한 대에서 켜기와 Claude 연결까지 확인했습니다. 아직 확인하지 못한 것입니다.
+개인 Windows PC 한 대에서 켜기, Claude 연결, 방법 2의 긴 명령으로 ChatGPT 연결까지 확인했습니다. 아직 확인하지 못한 것입니다.
 
 - [ ] 로그인한 진짜 Claude Code와 Codex로 말로 고치기
 - [ ] Codex에서 스튜디오 도구 부르기

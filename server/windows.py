@@ -11,7 +11,7 @@ HOME = Path.home()
 LOCAL, ROAM = Path(os.environ.get('LOCALAPPDATA') or HOME/'AppData/Local'), Path(os.environ.get('APPDATA') or HOME/'AppData/Roaming')
 # 방금 설치해서 PATH에 아직 없을 때 찾아볼 곳: 공식 설치 파일, winget, npm, scoop, Chocolatey, 손으로 푼 ffmpeg
 DIRS = [HOME/'.local/bin', LOCAL/'Microsoft/WinGet/Links', Path('C:/Program Files/WinGet/Links'), LOCAL/'Programs/OpenAI/Codex/bin', ROAM/'npm', HOME/'scoop/shims', Path('C:/ProgramData/chocolatey/bin'), Path('C:/Program Files/ffmpeg/bin'), Path('C:/ffmpeg/bin')]
-MADE = '2026-12-30 판 4'   # 켤 때 보여 준다. 옛 폴더를 켠 것인지 알아볼 수 있다
+MADE = '2026-12-30 판 5'   # 켤 때 보여 준다. 옛 폴더를 켠 것인지 알아볼 수 있다
 RESTART = 75   # studio.cmd는 이 값으로 끝나면 서버를 다시 켠다
 
 def find(*names, extra=()):
