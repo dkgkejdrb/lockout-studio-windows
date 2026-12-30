@@ -9,7 +9,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [launch]
+        part: [screen]
+        n: [1, 2, 3, 4]
     runs-on: windows-latest
     timeout-minutes: 15
     env:
