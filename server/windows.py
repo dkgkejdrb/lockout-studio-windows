@@ -10,8 +10,8 @@ ON = os.name == 'nt'
 HOME = Path.home()
 LOCAL, ROAM = Path(os.environ.get('LOCALAPPDATA') or HOME/'AppData/Local'), Path(os.environ.get('APPDATA') or HOME/'AppData/Roaming')
 # 방금 설치해서 PATH에 아직 없을 때 찾아볼 곳: 공식 설치 파일, winget, npm, scoop, Chocolatey, 손으로 푼 ffmpeg
-DIRS = [HOME/'.local/bin', LOCAL/'Microsoft/WinGet/Links', LOCAL/'Programs/OpenAI/Codex/bin', ROAM/'npm', HOME/'scoop/shims', Path('C:/ProgramData/chocolatey/bin'), Path('C:/Program Files/ffmpeg/bin'), Path('C:/ffmpeg/bin')]
-MADE = '2026-12-30 판 3'   # 켤 때 보여 준다. 옛 폴더를 켠 것인지 알아볼 수 있다
+DIRS = [HOME/'.local/bin', LOCAL/'Microsoft/WinGet/Links', Path('C:/Program Files/WinGet/Links'), LOCAL/'Programs/OpenAI/Codex/bin', ROAM/'npm', HOME/'scoop/shims', Path('C:/ProgramData/chocolatey/bin'), Path('C:/Program Files/ffmpeg/bin'), Path('C:/ffmpeg/bin')]
+MADE = '2026-12-30 판 4'   # 켤 때 보여 준다. 옛 폴더를 켠 것인지 알아볼 수 있다
 RESTART = 75   # studio.cmd는 이 값으로 끝나면 서버를 다시 켠다
 
 def find(*names, extra=()):
@@ -24,10 +24,10 @@ def find(*names, extra=()):
                 if not p.is_file(): continue
                 real = d/'node_modules/@anthropic-ai/claude-code/bin/claude.exe'   # npm의 claude.cmd는 이 파일을 부른다. 따옴표가 든 값이 깨지지 않게 바로 부른다
                 return str(real if n == 'claude' and end == '.cmd' and real.is_file() else p)
-        pack = LOCAL/'Microsoft/WinGet/Packages'
-        for how in (f'*/{n}.exe', f'*/*/bin/{n}.exe'):
-            p = next(iter(sorted(pack.glob(how), reverse=True)), None)
-            if p: return str(p)
+        for pack in (LOCAL/'Microsoft/WinGet/Packages', Path('C:/Program Files/WinGet/Packages')):   # 뒤의 것은 관리자가 모두에게 깐 것
+            for how in (f'*/{n}.exe', f'*/*/bin/{n}.exe'):
+                p = next(iter(sorted(pack.glob(how), reverse=True)), None)
+                if p: return str(p)
     return None
 
 def higgsfield():
@@ -65,6 +65,11 @@ def fetch(url, file):
         if not r.returncode and file.is_file() and file.stat().st_size: return file.read_bytes()
         why.append(' '.join(r.stdout.decode('utf-8', 'replace').split())[:160] or f'{r.returncode}')
     raise OSError(' / '.join(why))
+
+def winget(pack):
+    """공식 설치 파일이 도중에 멈출 때 쓰는 다른 길. 약관 동의가 필요하면 대신 동의하지 않고 멈춘다."""
+    exe = shutil.which('winget')
+    return exe and [exe, 'install', '-e', '--id', pack, '--source', 'winget', '--disable-interactivity']
 
 HIDDEN = dict(creationflags=sp.CREATE_NO_WINDOW | sp.CREATE_NEW_PROCESS_GROUP) if ON else {}
 

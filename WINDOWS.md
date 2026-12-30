@@ -36,15 +36,17 @@ irm https://claude.ai/install.ps1 | iex
 ```
 
 ```powershell
-irm https://chatgpt.com/codex/install.ps1 | iex
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://chatgpt.com/codex/install.ps1 | iex"
 ```
+
+위는 Claude Code, 아래는 Codex입니다. Codex를 `irm`만으로 설치하면 `'OSArchitecture' 속성을 찾을 수 없습니다`라는 오류가 나는 PC가 있어 새 PowerShell로 부릅니다. 그래도 안 되면 `winget install -e --id OpenAI.Codex`를 쓰세요.
 
 ## 새 판으로 바꾸기
 
 1. 스튜디오의 검은 창을 닫습니다. 켜 둔 채로는 옛 판이 계속 보입니다.
 2. ZIP을 새로 받아 새 폴더에 풉니다. `git clone`으로 받았다면 그 폴더에서 `git pull`을 하면 됩니다.
 3. 옛 폴더에서 만든 작품이 있으면 `films` 안의 그 작품 폴더를 새 폴더의 `films`로 복사합니다.
-4. 새 폴더의 `Start-Windows.bat`을 켭니다. 검은 창 첫 줄에 `판 3`처럼 어느 판인지 나옵니다.
+4. 새 폴더의 `Start-Windows.bat`을 켭니다. 검은 창 첫 줄에 `판 4`처럼 어느 판인지 나옵니다.
 
 ## 무엇이 바뀌었나
 
