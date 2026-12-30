@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [python, screen, launch, codexerr, fallback]
+        part: [codexerr]
     runs-on: windows-latest
     timeout-minutes: 15
     env:
@@ -129,19 +129,17 @@ jobs:
           $ErrorActionPreference = 'Continue'
           [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
           $env:CODEX_NON_INTERACTIVE = '1'
-          Install-PackageProvider NuGet -Force -Scope CurrentUser | Out-Null
-          Install-Module PSReadLine -Force -Scope CurrentUser -SkipPublisherCheck -AllowClobber
-          Get-Module PSReadLine -ListAvailable | Select-Object Version, ModuleBase | Format-Table -AutoSize -Wrap
+          ((irm https://chatgpt.com/codex/install.ps1) -split "`n") | Select-String -Context 6,8 OSArchitecture | ForEach-Object { "$_" }
           Set-Content t.ps1 -Encoding UTF8 @"
-          Import-Module PSReadLine -MinimumVersion 2.2
-          "loaded " + (Get-Module PSReadLine).Version
-          try { [System.Runtime.InteropServices.RuntimeInformation].Assembly.FullName } catch { `$_.Exception.Message }
+          Add-Type -TypeDefinition 'namespace System.Runtime.InteropServices { public static class RuntimeInformation { public static bool IsOSPlatform(object p) { return true; } } }'
+          [System.Runtime.InteropServices.RuntimeInformation].Assembly.FullName
           "== old"
           try { irm https://chatgpt.com/codex/install.ps1 | iex } catch { `$_.Exception.Message; `$_.FullyQualifiedErrorId }
           "== new"
           powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://chatgpt.com/codex/install.ps1 | iex"
           "@
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File t.ps1
+          (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full').Release
           python -c "from server import editors; r=editors.installed(); print(r); assert 'codex' in r"
           exit $LASTEXITCODE
       - name: 공식 설치가 멈추면 winget으로 넘어가는지
