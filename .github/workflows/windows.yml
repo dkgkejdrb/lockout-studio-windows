@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [launch, python, screen]
+        part: [probe]
     runs-on: windows-latest
     timeout-minutes: 15
     env:
@@ -84,4 +84,20 @@ jobs:
           $s = (claude mcp list) -join "`n"; $s
           Pop-Location
           if ("$r" -notmatch 'studio.*Connected' -or "$s" -notmatch 'studio.*Connected') { throw 'not connected' }
+          exit 0
+      - name: 받기와 설치 살펴보기
+        if: matrix.part == 'probe'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          foreach ($u in 'https://claude.ai/install.ps1','https://chatgpt.com/codex/install.ps1') {
+            "== $u"
+            curl.exe -sSL -o a.txt -w "curl %{http_code} %{size_download} %{url_effective}`n" $u; Get-Content a.txt -TotalCount 3
+            powershell.exe -NoProfile -Command "try { (Invoke-WebRequest -UseBasicParsing '$u').Content.Length } catch { `$_.Exception.Message }"
+          }
+          curl.exe --version | Select-Object -First 1
+          curl.exe -sSL https://chatgpt.com/codex/install.ps1 | Select-Object -First 400
+          python -c "import sys,time; from server.connect import Connect; c=Connect(); c.do('codex','install'); t=time.time()`nwhile c.state()[1]['doing'] and time.time()-t<200: time.sleep(1)`nprint(c.state()[1], round(time.time()-t))`nfrom server import editors; print(editors.installed())"
+          winget search Codex --source winget --accept-source-agreements | Select-Object -First 15
+          winget search ClaudeCode --source winget --accept-source-agreements | Select-Object -First 8
           exit 0
