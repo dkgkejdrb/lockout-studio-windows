@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [codexerr]
+        part: [python, screen, codexerr]
     runs-on: windows-latest
     timeout-minutes: 15
     env:
