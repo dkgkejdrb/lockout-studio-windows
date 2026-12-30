@@ -29,7 +29,7 @@ Python은 [python.org](https://www.python.org/downloads/)에서 받아도 됩니
 | 원본에서 막히던 곳 | 고친 것 |
 |---|---|
 | 켜는 파일이 Mac용 sh | `Start-Windows.bat`, `studio.cmd`, `setup.cmd` 추가. Python을 찾고, 없으면 설치 방법을 알려 줌 |
-| Claude Code와 Codex 연결이 `/bin/sh`를 부름 | `.mcp.json`과 `.codex/config.toml`이 `studio`를 바로 부름. Windows는 `studio.cmd`, Mac은 원래의 `studio`가 켜짐 |
+| Claude Code와 Codex 연결이 `/bin/sh`를 부름 | `.mcp.json`과 `.codex/config.toml`이 `bin/studio`를 부름. Windows는 `studio.cmd`, Mac은 원래의 `studio`가 켜짐 |
 | AI 프로그램 찾기와 멈추기 | Windows의 설치 위치에서 찾고, 이름이 같은 Claude 데스크톱 앱은 건너뜀. 멈추면 딸린 프로그램까지 끔 |
 | `AI 연결`의 설치 단추 | Windows용 공식 설치 파일(install.ps1)을 씀 |
 | 열려 있는 파일을 바꾸지 못함 | 잠깐 기다렸다 다시 저장. 내보낸 영상을 재생 중이면 `이름-2.mp4`로 저장 |
@@ -49,19 +49,22 @@ Windows에서만 쓰는 코드는 `server/windows.py`에 모았습니다. Mac과
 
 2026년 12월 30일 기준입니다.
 
-**실제 Windows PC에서는 아직 켜 보지 않았습니다.** 아래는 리눅스 컴퓨터에서 Windows 프로그램을 돌려 주는 Wine과 Windows용 Python 3.13으로 확인한 것입니다.
+GitHub이 빌려주는 진짜 Windows 컴퓨터(Windows Server 2025, Python 3.15)에서 확인했습니다.
 
-- [x] `Start-Windows.bat`과 `studio.cmd`로 켜기, 두 번 켰을 때 화면만 다시 열기, 고친 코드로 다시 켜기
-- [x] Python이 없을 때의 한국어 안내
-- [x] '노을 코트' 열기, 편집본(컷 25개), 카메라 단추, 말로 부탁하기(가짜 Claude), 되돌리기, MP4 내보내기
-- [x] Claude Code가 쓰는 연결 방식으로 스튜디오 도구 12개 부르기
-- [x] 리눅스에서 원본의 자체 시험이 고치기 전과 똑같이 모두 통과
+- [x] `Start-Windows.bat`으로 켜기, 두 번 켰을 때 화면만 다시 열기, 고친 코드로 다시 켜기
+- [x] PowerShell과 Git Bash에서 켜기, `setup`으로 준비물 점검하기, `winget`으로 FFmpeg 설치하기
+- [x] '노을 코트' 열기, 편집본(컷 25개), 카메라 단추, 말로 부탁하기(가짜 Claude), 되돌리기, 소리가 든 MP4 내보내기
+- [x] `AI 연결`의 단추로 Claude Code 설치하기
+- [x] 진짜 Claude Code가 스튜디오에 연결되기(로그인 전까지). 이름에 한글과 빈칸이 든 폴더에서도 연결됨
+- [x] 자체 시험 60개 중 Windows에 해당하는 49개 통과
+
+Python이 없을 때의 한국어 안내는 Wine(리눅스에서 Windows 프로그램을 돌려 주는 도구)으로 확인했습니다. 리눅스에서는 원본의 자체 시험이 고치기 전과 똑같이 모두 통과합니다.
 
 아직 확인하지 못한 것입니다.
 
-- [ ] 실제 Windows 10과 11에서 켜기, 처음 켤 때의 경고 창
+- [ ] 개인 PC의 Windows 10과 11에서 켜기, 처음 켤 때의 경고 창
 - [ ] 로그인한 진짜 Claude Code와 Codex로 말로 고치기
-- [ ] `AI 연결`의 설치 단추 (PowerShell을 씀)
+- [ ] Codex 설치 단추와 Codex 연결
 - [ ] 한글 사용자 이름, OneDrive 안의 바탕화면
 - [ ] Mac에서 다시 켜 보기
 
