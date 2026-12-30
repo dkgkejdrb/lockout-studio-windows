@@ -4,10 +4,11 @@
 >
 > - **원본:** [juliuschun/blockout-studio](https://github.com/juliuschun/blockout-studio) (커밋 `54313c4`, 2026년 12월 25일)
 > - **원작자와 라이선스:** juliuschun, [MIT 라이선스](LICENSE). 고친 부분도 같은 조건입니다.
-> - **시험 상태:** GitHub이 빌려주는 Windows 컴퓨터(Windows Server 2025)에서 켜기부터 MP4 내보내기까지 확인했습니다. 개인 Windows PC에서는 켜기까지 확인했습니다. 확인한 것과 못 한 것은 [WINDOWS.md](WINDOWS.md)에 있습니다.
+> - **시험 상태:** GitHub이 빌려주는 Windows 컴퓨터(Windows Server 2025)에서 켜기부터 MP4 내보내기까지 확인했습니다. 개인 Windows PC에서는 켜기와 Claude, ChatGPT 연결까지 확인했습니다. 확인한 것과 못 한 것은 [WINDOWS.md](WINDOWS.md)에 있습니다.
 > - **Windows에서 켜기:** 압축을 풀고 `Start-Windows.bat`을 두 번 누릅니다. 준비물과 바뀐 곳도 [WINDOWS.md](WINDOWS.md)에 있습니다.
+> - **ChatGPT 연결:** 왼쪽 아래 **AI 연결**에서 **설치하기**를 누르거나, 관리자 권한 없이 연 PowerShell에 설치 명령을 붙여 넣습니다. 둘 중 하나만 하면 됩니다. 명령은 [WINDOWS.md의 AI 연결](WINDOWS.md#ai-연결)에 있습니다.
 >
-> *Unofficial Windows-ready version of the original project above. Not made or endorsed by the original author. Tested on GitHub's Windows Server 2025 machines, and it starts on one personal Windows PC. Everything below is the original README, written for the Mac.*
+> *Unofficial Windows-ready version of the original project above. Not made or endorsed by the original author. Tested on GitHub's Windows Server 2025 machines, and it starts and connects to Claude and ChatGPT on one personal Windows PC. Everything below is the original README, written for the Mac.*
 
 [English](README.md)
 
