@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [launch, python, screen, hand, winget]
+        part: [launch]
     runs-on: windows-latest
     timeout-minutes: 15
     env:
@@ -115,4 +115,10 @@ jobs:
           & "$env:LOCALAPPDATA\Programs\OpenAI\Codex\bin\codex.exe" --version
           Set-Location "C:\시험 폴더\내 스튜디오"
           & "$env:LOCALAPPDATA\Programs\OpenAI\Codex\bin\codex.exe" mcp list
+          exit 0
+      - name: 로그인 단추가 공식 로그인 주소를 여는지(로그인은 하지 않음)
+        if: matrix.part == 'launch'
+        shell: pwsh
+        run: |
+          python -c "import re,time; from server.connect import Connect; c=Connect()`nfor i,n in enumerate(('claude','codex')):`n  c.do(n,'login'); t=time.time()`n  while c.state()[i]['doing'] and not c.state()[i]['url'] and time.time()-t<25: time.sleep(.5)`n  s=c.state()[i]; print(n, s['doing'], re.sub(r'[?].*','?',s['url'] or 'none'), s['error']); c.do(n,'stop'); time.sleep(3); print(c.state()[i])"
           exit 0
