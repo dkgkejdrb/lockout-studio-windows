@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [probe]
+        part: [launch, python, screen, hand, winget]
     runs-on: windows-latest
     timeout-minutes: 15
     env:
@@ -85,19 +85,34 @@ jobs:
           Pop-Location
           if ("$r" -notmatch 'studio.*Connected' -or "$s" -notmatch 'studio.*Connected') { throw 'not connected' }
           exit 0
-      - name: 받기와 설치 살펴보기
-        if: matrix.part == 'probe'
+      - name: 스튜디오를 켜 둔 채 밖에서 직접 설치
+        if: matrix.part == 'hand' || matrix.part == 'winget'
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Continue'
-          foreach ($u in 'https://claude.ai/install.ps1','https://chatgpt.com/codex/install.ps1') {
-            "== $u"
-            curl.exe -sSL -o a.txt -w "curl %{http_code} %{size_download} %{url_effective}`n" $u; Get-Content a.txt -TotalCount 3
-            powershell.exe -NoProfile -Command "try { (Invoke-WebRequest -UseBasicParsing '$u').Content.Length } catch { `$_.Exception.Message }"
+          $p = Start-Process -PassThru -FilePath .\studio.cmd -ArgumentList '--no-open','--no-page','--port','8790' -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+          Start-Sleep 5
+          function look { $r = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8790/api/connect -Headers @{ 'X-Studio' = '1' } -ContentType application/json -Body '{"fresh":true}'; $r | ConvertTo-Json -Compress | Write-Host; $r }
+          $a = look
+          if ($env:PART -eq 'hand') {
+            powershell.exe -NoProfile -Command "irm https://claude.ai/install.ps1 | iex" | Select-Object -Last 6
+            $env:CODEX_NON_INTERACTIVE = '1'
+            powershell.exe -NoProfile -Command "irm https://chatgpt.com/codex/install.ps1 | iex" | Select-Object -Last 6
+          } else {
+            winget install -e --id Anthropic.ClaudeCode --source winget --accept-source-agreements --accept-package-agreements | Select-Object -Last 3
+            winget install -e --id OpenAI.Codex --source winget --accept-source-agreements --accept-package-agreements | Select-Object -Last 3
           }
-          curl.exe --version | Select-Object -First 1
-          curl.exe -sSL https://chatgpt.com/codex/install.ps1 | Select-Object -First 400
-          python -c "import sys,time; from server.connect import Connect; c=Connect(); c.do('codex','install'); t=time.time()`nwhile c.state()[1]['doing'] and time.time()-t<200: time.sleep(1)`nprint(c.state()[1], round(time.time()-t))`nfrom server import editors; print(editors.installed())"
-          winget search Codex --source winget --accept-source-agreements | Select-Object -First 15
-          winget search ClaudeCode --source winget --accept-source-agreements | Select-Object -First 8
+          $b = look
+          python -c "from server import editors; print(editors.installed())"
+          if (($a | Where-Object installed) -or ($b | Where-Object { -not $_.installed })) { throw 'not found' }
+          exit 0
+        env:
+          PART: ${{ matrix.part }}
+      - name: Codex 설치 단추
+        if: matrix.part == 'launch'
+        shell: pwsh
+        run: |
+          python -c "import sys,time; from server.connect import Connect; c=Connect(); c.do('codex','install'); t=time.time()`nwhile c.state()[1]['doing'] and time.time()-t<200: time.sleep(1)`nr=c.state()[1]; print(r, round(time.time()-t)); sys.exit(not r['installed'])"
+          & "$env:LOCALAPPDATA\Programs\OpenAI\Codex\bin\codex.exe" --version
+          Set-Location "C:\시험 폴더\내 스튜디오"
+          & "$env:LOCALAPPDATA\Programs\OpenAI\Codex\bin\codex.exe" mcp list
           exit 0
