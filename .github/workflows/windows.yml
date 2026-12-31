@@ -1,0 +1,149 @@
+name: Windows에서 시험
+on:
+  push:
+    branches: [windows-test]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [python, screen, codexerr]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: 어떤 컴퓨터인지
+        shell: cmd
+        run: ver & chcp & where py python python3 & python --version & where bash
+      - name: 줄바꿈이 그대로인지
+        shell: bash
+        run: git ls-files --eol '*.bat' '*.cmd' studio setup; git status --short
+      - name: FFmpeg를 안내한 명령으로 설치
+        shell: pwsh
+        run: |
+          winget install Gyan.FFmpeg --accept-source-agreements --accept-package-agreements --disable-interactivity
+          if ($LASTEXITCODE) { "winget: $LASTEXITCODE"; choco install ffmpeg -y --no-progress | Select-Object -Last 2 }
+          winget show Python.Python.3.13 --accept-source-agreements --disable-interactivity | Select-Object -First 4
+          exit 0
+      - name: 준비물 점검 (새로 깐 것을 PATH 없이 찾는지)
+        shell: cmd
+        run: call setup.cmd
+      - name: 자체 시험
+        if: matrix.part == 'python'
+        shell: pwsh
+        run: |
+          $env:PATH = [Environment]::GetEnvironmentVariable('PATH','Machine') + ';' + [Environment]::GetEnvironmentVariable('PATH','User') + ';' + $env:PATH
+          python -m unittest discover tests -v 2>&1 | ForEach-Object { "$_" }
+          exit $LASTEXITCODE
+      - name: 화면으로 노을 코트 따라 하기
+        if: matrix.part == 'screen'
+        shell: pwsh
+        run: |
+          $env:PATH = [Environment]::GetEnvironmentVariable('PATH','Machine') + ';' + [Environment]::GetEnvironmentVariable('PATH','User') + ';' + $env:PATH
+          node --version
+          node tests/browser.mjs
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.part == 'screen'
+        with:
+          name: screen
+          path: exports/browser
+      - name: 두 번 눌러 켜기, 셸마다 켜기 (한국어 코드 페이지)
+        if: matrix.part == 'launch'
+        shell: pwsh
+        run: |
+          $h = @{ 'X-Studio' = '1' }
+          function Up($n) { for ($i = 0; $i -lt 60; $i++) { try { return (Invoke-RestMethod "http://127.0.0.1:$n/api/hello" -Method Post -Body '{}' -ContentType 'application/json' -Headers $h -TimeoutSec 5).studio } catch { Start-Sleep -Milliseconds 300 } }; throw "꺼져 있음: $n" }
+          cmd /c "chcp 949 & call Start-Windows.bat" *> a.txt &
+          Start-Sleep 2; "Start-Windows.bat: $(Up 8771)"
+          cmd /c "chcp 949 & call Start-Windows.bat < nul" 2>&1 | ForEach-Object { "$_" }
+          $p = Start-Process powershell -ArgumentList '-NoProfile','-Command','./studio --no-open --port 8781' -PassThru -WindowStyle Hidden; "PowerShell 5.1 ./studio: $(Up 8781)"
+          $q = Start-Process pwsh -ArgumentList '-NoProfile','-Command','./studio --no-open --port 8782' -PassThru -WindowStyle Hidden; "PowerShell 7 ./studio: $(Up 8782)"
+          $r = Start-Process 'C:\Program Files\Git\bin\bash.exe' -ArgumentList '-c','"./studio --no-open --port 8783"' -PassThru -WindowStyle Hidden; "Git Bash ./studio: $(Up 8783)"
+          & 'C:\Program Files\Git\bin\bash.exe' -c './setup'
+          exit 0
+      - name: 진짜 설치 단추와 Claude Code 연결
+        if: matrix.part == 'launch'
+        shell: pwsh
+        run: |
+          python -c "import sys,time; from server.connect import Connect; c=Connect(); c.do('claude','install'); t=time.time()`nwhile c.state()[0]['doing'] and time.time()-t<300: time.sleep(1)`nprint(c.state()[0], round(time.time()-t))"
+          $env:PATH = "$env:USERPROFILE\.local\bin;$env:PATH"
+          claude --version
+          New-Item -Force -ItemType Directory "$env:USERPROFILE\.claude" | Out-Null
+          Set-Content "$env:USERPROFILE\.claude\settings.json" '{"enabledMcpjsonServers":["studio"]}'
+          claude mcp list
+          $d = "C:\시험 폴더\내 스튜디오"
+          git clone -q . $d
+          Push-Location $d
+          $r = (claude mcp list) -join "`n"; $r
+          $env:CLAUDE_PROJECT_DIR = $d
+          $s = (claude mcp list) -join "`n"; $s
+          Pop-Location
+          if ("$r" -notmatch 'studio.*Connected' -or "$s" -notmatch 'studio.*Connected') { throw 'not connected' }
+          exit 0
+      - name: 스튜디오를 켜 둔 채 밖에서 직접 설치
+        if: matrix.part == 'hand' || matrix.part == 'winget'
+        shell: pwsh
+        run: |
+          $p = Start-Process -PassThru -FilePath .\studio.cmd -ArgumentList '--no-open','--no-page','--port','8790' -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+          Start-Sleep 5
+          function look { $r = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8790/api/connect -Headers @{ 'X-Studio' = '1' } -ContentType application/json -Body '{"fresh":true}'; $r | ConvertTo-Json -Compress | Write-Host; $r }
+          $a = look
+          if ($env:PART -eq 'hand') {
+            powershell.exe -NoProfile -Command "irm https://claude.ai/install.ps1 | iex" | Select-Object -Last 6
+            $env:CODEX_NON_INTERACTIVE = '1'
+            powershell.exe -NoProfile -Command "irm https://chatgpt.com/codex/install.ps1 | iex" | Select-Object -Last 6
+          } else {
+            winget install -e --id Anthropic.ClaudeCode --source winget --accept-source-agreements --accept-package-agreements | Select-Object -Last 3
+            winget install -e --id OpenAI.Codex --source winget --accept-source-agreements --accept-package-agreements | Select-Object -Last 3
+          }
+          $b = look
+          python -c "from server import editors; print(editors.installed())"
+          if (($a | Where-Object installed) -or ($b | Where-Object { -not $_.installed })) { throw 'not found' }
+          exit 0
+        env:
+          PART: ${{ matrix.part }}
+      - name: Codex 설치 단추
+        if: matrix.part == 'launch'
+        shell: pwsh
+        run: |
+          python -c "import sys,time; from server.connect import Connect; c=Connect(); c.do('codex','install'); t=time.time()`nwhile c.state()[1]['doing'] and time.time()-t<200: time.sleep(1)`nr=c.state()[1]; print(r, round(time.time()-t)); sys.exit(not r['installed'])"
+          & "$env:LOCALAPPDATA\Programs\OpenAI\Codex\bin\codex.exe" --version
+          Set-Location "C:\시험 폴더\내 스튜디오"
+          & "$env:LOCALAPPDATA\Programs\OpenAI\Codex\bin\codex.exe" mcp list
+          exit 0
+      - name: 로그인 단추가 공식 로그인 주소를 여는지(로그인은 하지 않음)
+        if: matrix.part == 'launch'
+        shell: pwsh
+        run: |
+          python -c "import re,time; from server.connect import Connect; c=Connect()`nfor i,n in enumerate(('claude','codex')):`n  c.do(n,'login'); t=time.time()`n  while c.state()[i]['doing'] and not c.state()[i]['url'] and time.time()-t<25: time.sleep(.5)`n  s=c.state()[i]; print(n, s['doing'], re.sub(r'[?].*','?',s['url'] or 'none'), s['error']); c.do(n,'stop'); time.sleep(3); print(c.state()[i])"
+          exit 0
+      - name: 사용자 PC의 오류를 똑같이 내고 새 명령으로 설치
+        if: matrix.part == 'codexerr'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
+          $env:CODEX_NON_INTERACTIVE = '1'
+          ((irm https://chatgpt.com/codex/install.ps1) -split "`n") | Select-String -Context 6,8 OSArchitecture | ForEach-Object { "$_" }
+          Set-Content t.ps1 -Encoding UTF8 @"
+          `$fake = Add-Type -PassThru -TypeDefinition 'namespace Old { public static class RuntimeInformation { public static bool IsOSPlatform(object p) { return true; } } }'
+          [psobject].Assembly.GetType('System.Management.Automation.TypeAccelerators')::Add('System.Runtime.InteropServices.RuntimeInformation', `$fake)
+          "== old"
+          try { irm https://chatgpt.com/codex/install.ps1 | iex } catch { `$_.Exception.Message; `$_.FullyQualifiedErrorId }
+          "== new"
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://chatgpt.com/codex/install.ps1 | iex"
+          "@
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File t.ps1
+          (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full').Release
+          python -c "from server import editors; r=editors.installed(); print(r); assert 'codex' in r"
+          exit $LASTEXITCODE
+      - name: 공식 설치가 멈추면 winget으로 넘어가는지
+        if: matrix.part == 'fallback'
+        shell: pwsh
+        run: |
+          python -c "import sys,time; from server import connect, windows; windows.installer=lambda f:['cmd','/c','exit 1']; c=connect.Connect()`nfor i,n in enumerate(('claude','codex')):`n  c.do(n,'install'); t=time.time()`n  while c.state()[i]['doing'] and time.time()-t<200: time.sleep(1)`n  s=c.state()[i]; print(s, round(time.time()-t))`nfrom server import editors; print(editors.installed()); sys.exit(len(editors.installed())!=2)"
